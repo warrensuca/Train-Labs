@@ -7,10 +7,10 @@ from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 import os
-try:
+if __package__:
     from .database import SessionLocal, engine, Base
     from . import models
-except (ImportError, ValueError):
+else:
     from database import SessionLocal, engine, Base
     import models
 

@@ -1,10 +1,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-try:
+if __package__:
     from .database import engine, Base
     from .auth import router as auth_router
     from .kaggle_fetch import router as kaggle_router
-except (ImportError, ValueError):
+else:
     from database import engine, Base
     from auth import router as auth_router
     from kaggle_fetch import router as kaggle_router

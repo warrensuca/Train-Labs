@@ -2,9 +2,9 @@ from datetime import datetime
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, JSON
 from sqlalchemy.orm import relationship
 
-try:
+if __package__:
     from .database import Base
-except (ImportError, ValueError):
+else:
     from database import Base
 
 class User(Base):
