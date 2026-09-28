@@ -105,7 +105,6 @@ NB.WORKSPACE = (() => {
       (cat) => `
       <button class="cat-tab ${cat.id === selectedCat ? "active" : ""}" data-cat="${cat.id}"
         style="--cat-color:${cat.color};" title="${cat.desc}">
-        <span class="cat-tab-icon">${cat.icon}</span>
         <span class="cat-tab-name">${cat.name}</span>
       </button>
     `,
@@ -145,7 +144,6 @@ NB.WORKSPACE = (() => {
 
     container.innerHTML = `
       <div class="cat-header" style="--cat-color:${catDef?.color}">
-        <span class="cat-header-icon">${catDef?.icon}</span>
         <span class="cat-header-name">${catDef?.name}</span>
       </div>
       <div class="palette-blocks">
@@ -159,12 +157,8 @@ NB.WORKSPACE = (() => {
         addBlockToWorkspace(el.dataset.blockId),
       );
 
-      // Tooltip on hover
-      el.addEventListener("mouseenter", (e) => {
-        const def = NB.getBlockDef(el.dataset.blockId);
-        showTooltip(e, def?.tooltip || "");
-      });
-      el.addEventListener("mouseleave", hideTooltip);
+      
+      
     });
   }
 
