@@ -1,8 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .database import engine, Base
-from .auth import router as auth_router
-from .kaggle_fetch import router as kaggle_router
+try:
+    from .database import engine, Base
+    from .auth import router as auth_router
+    from .kaggle_fetch import router as kaggle_router
+except (ImportError, ValueError):
+    from database import engine, Base
+    from auth import router as auth_router
+    from kaggle_fetch import router as kaggle_router
 
 # Create SQLite database tables if they do not exist
 Base.metadata.create_all(bind=engine)

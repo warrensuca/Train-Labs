@@ -6,13 +6,18 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
-from .database import SessionLocal, engine, Base
-from . import models
+import os
+try:
+    from .database import SessionLocal, engine, Base
+    from . import models
+except (ImportError, ValueError):
+    from database import SessionLocal, engine, Base
+    import models
 
 # Ensure tables exist
 Base.metadata.create_all(bind=engine)
 
-SECRET_KEY = "a1e5d8589c07cddf0fa27b7b495c9676dd759d036d7748c969c92cf72a59ba78" # openssl rand -hex 32
+SECRET_KEY = os.getenv("SECRET_KEY") # openssl rand -hex 32
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 oauth_2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")

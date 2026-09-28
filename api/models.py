@@ -1,7 +1,11 @@
+from datetime import datetime
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, JSON
 from sqlalchemy.orm import relationship
-from .database import Base
-from datetime import datetime
+
+try:
+    from .database import Base
+except (ImportError, ValueError):
+    from database import Base
 
 class User(Base):
     __tablename__ = "user"

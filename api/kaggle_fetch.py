@@ -1,8 +1,19 @@
+import os
+from pathlib import Path
+
+# Serverless environments (e.g. Vercel) have a read-only filesystem except /tmp
+os.environ.setdefault("KAGGLEHUB_CACHE_DIR", "/tmp/kagglehub")
+os.environ.setdefault("KAGGLE_CONFIG_DIR", "/tmp/.kaggle")
+try:
+    os.makedirs("/tmp/kagglehub", exist_ok=True)
+    os.makedirs("/tmp/.kaggle", exist_ok=True)
+except Exception:
+    pass
+
 import kagglehub
 from kagglehub import KaggleDatasetAdapter
 from fastapi import APIRouter, FastAPI, HTTPException
 from typing import Any
-from pathlib import Path
 import traceback
 import json
 from dotenv import load_dotenv

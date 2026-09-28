@@ -7,7 +7,9 @@
 window.NB = window.NB || {};
 
 NB.AUTH = (() => {
-  const API_BASE = 'http://localhost:8000/api/auth';
+  const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? 'http://localhost:8000/api/auth'
+    : '/api/auth';
   const TOKEN_KEY = 'train_labs_token';
 
   let currentUser = null;
@@ -24,11 +26,11 @@ NB.AUTH = (() => {
     if (!btn) return;
 
     if (currentUser) {
-      btn.innerHTML = `👤 ${currentUser.username}`;
+      btn.innerHTML = `${currentUser.username}`;
       btn.classList.add('logged-in');
       btn.title = `Logged in as ${currentUser.username}`;
     } else {
-      btn.innerHTML = `👤 Create Account`;
+      btn.innerHTML = `Create Account`;
       btn.classList.remove('logged-in');
       btn.title = `Create Account or Log In`;
     }
