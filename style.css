@@ -1043,50 +1043,7 @@ body {
 }
 #stage-visualization { width: 100%; }
 
-#training-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(23,23,25,0.92);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  z-index: 20;
-  padding: 20px;
-}
-#training-spinner {
-  width: 28px;
-  height: 28px;
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-#training-status {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text);
-}
-#training-progress-bar {
-  width: 160px;
-  height: 3px;
-  background: var(--surface-active);
-  border-radius: 2px;
-  overflow: hidden;
-}
-#training-progress-fill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: 2px;
-  transition: width 0.2s ease;
-}
-.epoch-info {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-3);
-}
+
 
 /* ── PANE 3: Console ───────────────────────────────────────────────────────── */
 #output-console {
@@ -1521,8 +1478,171 @@ body {
   border-radius: 50%;
   animation: confetti-fall 1s ease-out forwards;
 }
-@keyframes confetti-fall {
-  0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(40px) rotate(180deg); opacity: 0; }
+/* ── Small Visual Cue for Dataset Loading & Status ────────────────────────── */
+.mini-spinner {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: mini-spin 0.7s linear infinite;
+  vertical-align: middle;
+}
+@keyframes mini-spin {
+  to { transform: rotate(360deg); }
+}
+
+.dataset-mini-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  user-select: none;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.dataset-mini-cue.loading {
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  animation: pulse-glow 1s infinite alternate;
+}
+@keyframes pulse-glow {
+  0% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+.dataset-mini-cue.loaded {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34D399;
+}
+.dataset-mini-cue.loaded:hover {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: var(--success);
+}
+.dataset-mini-cue.empty {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px dashed rgba(245, 158, 11, 0.4);
+  color: #FBBF24;
+}
+.dataset-mini-cue.empty:hover {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #F59E0B;
+}
+
+/* Kaggle Modal enhancements */
+#kaggle-search-results {
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kaggle-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.kaggle-item:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+.kaggle-item.selected {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+}
+.kaggle-item strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.kaggle-item-meta {
+  font-size: 11px;
+  color: var(--text-3);
+  display: flex;
+  gap: 8px;
+}
+#kaggle-search-preview {
+  margin-top: 14px;
+}
+.kaggle-preview-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.kaggle-preview-header {
+  padding: 8px 12px;
+  background: var(--surface-hover);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.kaggle-preview-table-wrap {
+  max-height: 180px;
+  overflow: auto;
+}
+.kaggle-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.kaggle-preview-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  color: var(--text-3);
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.kaggle-preview-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text);
+  white-space: nowrap;
+}
+.dataset-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: var(--error-bg);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+  margin: 10px 0;
+  color: var(--error);
+  font-size: 12px;
+}
+.dataset-success-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--success-bg);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: var(--r-sm);
+  padding: 8px 12px;
+  margin: 8px 0;
+  color: var(--success);
+  font-size: 12px;
 }
 

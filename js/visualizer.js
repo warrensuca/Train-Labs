@@ -79,23 +79,8 @@ NB.VISUALIZER = (() => {
     if (chest) chest.style.background = s.chestColor;
   }
 
-  // ── Training Overlay ───────────────────────────────────────────────────────
-  function showTrainingOverlay(show, status = '', epoch = 0, totalEpochs = 0, pct = 0) {
-    const overlay = document.getElementById('training-overlay');
-    const statusEl = document.getElementById('training-status');
-    const fill = document.getElementById('training-progress-fill');
-    const epochInfo = document.getElementById('training-epoch-info');
-    if (!overlay) return;
-    if (show) {
-      overlay.classList.remove('hidden');
-      if (statusEl) statusEl.textContent = status;
-      if (fill) fill.style.width = `${pct}%`;
-      if (epochInfo) epochInfo.textContent = `Epoch ${epoch} / ${totalEpochs}`;
-      setCharacterEmotion('working');
-    } else {
-      overlay.classList.add('hidden');
-    }
-  }
+  // Training overlay visual cue removed per request
+  function showTrainingOverlay() {}
 
   // ── Dataset Preview Table ──────────────────────────────────────────────────
   function showDatasetPreview(dataset) {

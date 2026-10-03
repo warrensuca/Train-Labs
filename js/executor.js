@@ -1146,11 +1146,15 @@ NB.EXECUTOR = (() => {
       case "load_dataset": {
         let ds = null;
         if (inp.dataset === "Custom CSV") {
-          // try to load the temp dataset populated by the Kaggle search modal
-          ds = window.NB_CUSTOM_DATASET || null;
+          // Check this specific block instance first, then fallback
+          ds =
+            block.customDataset ||
+            block.inputs?.customDataset ||
+            window.NB_CUSTOM_DATASET ||
+            null;
           if (!ds) {
             V.log(
-              "⚠️ No custom dataset available. Use the Kaggle search to pick one.",
+              "⚠️ No custom dataset loaded for this block. Click 'Select CSV' to choose one from Kaggle.",
               "warn",
             );
             break;
@@ -1171,8 +1175,10 @@ NB.EXECUTOR = (() => {
         ctx.dataset = JSON.parse(JSON.stringify(ds));
         ctx.trainData = null;
         ctx.testData = null;
+        const displayName =
+          inp.dataset === "Custom CSV" ? ds.name || "Custom CSV" : inp.dataset;
         V.log(
-          `✅ Loaded "${inp.dataset}" — ${ds.data.length} rows, ${ds.headers.length} cols`,
+          `✅ Loaded "${displayName}" — ${ds.data.length} rows, ${ds.headers.length} cols`,
           "success",
         );
         V.setCharacterEmotion("happy");
@@ -1703,8 +1709,6 @@ NB.EXECUTOR = (() => {
           `🏋️ Training "${inp.model}" for ${epochs} epochs on ${X.length} examples...`,
           "info",
         );
-        V.showTrainingOverlay(true, "Training neural network...", 0, epochs, 0);
-
         try {
           // Rebuild model properly
           const net = new TFNeuralNetwork(inp.model);
@@ -1732,18 +1736,12 @@ NB.EXECUTOR = (() => {
           net.history = { loss: [], acc: [] };
 
           await net.train(X, Y_onehot, epochs, batch, (ep, total, logs) => {
-            const pct = Math.round((ep / total) * 100);
-            V.showTrainingOverlay(
-              true,
-              `Training: Epoch ${ep}/${total} — Loss: ${(logs.loss || 0).toFixed(4)}`,
-              ep,
-              total,
-              pct,
-            );
+            if (ep % Math.max(1, Math.floor(total / 5)) === 0 || ep === total) {
+              V.log(`Epoch ${ep}/${total} — Loss: ${(logs.loss || 0).toFixed(4)}`, "info");
+            }
           });
           mdl.net = net;
           mdl.labels = labels;
-          V.showTrainingOverlay(false);
           const finalLoss = mdl.net.history.loss.slice(-1)[0];
           const finalAcc = mdl.net.history.acc.slice(-1)[0];
           V.log(
@@ -1754,7 +1752,6 @@ NB.EXECUTOR = (() => {
           G.trackStat("nn_trained");
           G.awardXP(30, "Neural network trained");
         } catch (err) {
-          V.showTrainingOverlay(false);
           V.log(`❌ Training error: ${err.message}`, "error");
           // Simulate training for demo purposes
           const fakeHistory = { loss: [], acc: [] };
@@ -2331,7 +2328,6 @@ NB.EXECUTOR = (() => {
     document
       .querySelectorAll(".workspace-block")
       .forEach((el) => el.classList.remove("executing"));
-    V.showTrainingOverlay(false);
     V.setCharacterEmotion("idle");
   }
 

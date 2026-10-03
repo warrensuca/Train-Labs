@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 # Serverless environments (e.g. Vercel) have a read-only filesystem except /tmp
+os.environ.setdefault("KAGGLEHUB_CACHE", "/tmp/kagglehub")
 os.environ.setdefault("KAGGLEHUB_CACHE_DIR", "/tmp/kagglehub")
 os.environ.setdefault("KAGGLE_CONFIG_DIR", "/tmp/.kaggle")
 try:
@@ -11,20 +12,16 @@ except Exception:
     pass
 
 import kagglehub
-from kagglehub import KaggleDatasetAdapter
+import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException
 from typing import Any
 import traceback
 import json
 from dotenv import load_dotenv
-
-
 from fastapi.middleware.cors import CORSMiddleware
-
 
 API_PREFIX = "/api/v1"
 DATASET_CACHE: dict[str, dict[str, Any]] = {}
-# search datasets, get preview of dataset, schema
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
@@ -35,8 +32,7 @@ router = APIRouter(prefix=API_PREFIX)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["null"],
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -60,185 +56,176 @@ def get_kaggle_api() -> Any | None:
     return _kaggle_api_instance
 
 def require_kaggle_api() -> Any:
-
     api = get_kaggle_api()
     if api is None:
         raise HTTPException(
             status_code=503,
-            detail="Kaggle API is not authenticated. Configure kaggle.json locally and restart the API server.",
+            detail="Kaggle API is not authenticated. Please check KAGGLE_USERNAME and KAGGLE_KEY environment variables.",
         )
     return api
 
+def _download_and_list_files(ref: str) -> tuple[str, list[str]]:
+    """Download the dataset to /tmp cache and return (dataset_dir, relative_files_list)."""
+    dataset_dir = kagglehub.dataset_download(ref)
+    available_files = []
+    for root, _, filenames in os.walk(dataset_dir):
+        for fname in filenames:
+            if not fname.startswith(".") and not fname.endswith(".archive"):
+                rel_p = os.path.relpath(os.path.join(root, fname), dataset_dir)
+                available_files.append(rel_p)
+    return dataset_dir, available_files
+
+def _load_dataframe(dataset_dir: str, file_name: str, max_rows: int | None = None) -> pd.DataFrame:
+    full_path = os.path.join(dataset_dir, file_name)
+    if not os.path.exists(full_path):
+        raise HTTPException(status_code=404, detail=f"File {file_name} not found in dataset")
+
+    lower = file_name.lower()
+    if lower.endswith((".csv", ".txt")):
+        df = pd.read_csv(full_path, nrows=max_rows, on_bad_lines="skip")
+    elif lower.endswith(".parquet"):
+        df = pd.read_parquet(full_path)
+        if max_rows:
+            df = df.head(max_rows)
+    elif lower.endswith(".json"):
+        df = pd.read_json(full_path)
+        if max_rows:
+            df = df.head(max_rows)
+    else:
+        # Generic fallback
+        df = pd.read_csv(full_path, nrows=max_rows, on_bad_lines="skip")
+
+    # Replace NaN / Inf with None so output is strictly compliant JSON
+    df = df.where(pd.notnull(df), None)
+    return df
 
 @router.get("/datasets/search")
-async def read_datasets(q: str, page: int = 1):
-    if not q:
-        raise HTTPException(status_code = 400, detail = "Search query is required") #bad request
+async def search_datasets(search: str | None = None, q: str | None = None, page: int = 1, max_size: int | None = None):
+    query = search or q or ""
+    try:
+        datasets_list_obj = require_kaggle_api().dataset_list(
+            search=query,
+            page=page,
+            max_size=max_size,
+        )
 
-    datasets = require_kaggle_api().dataset_list(search=q, page=page)
-
-    out_body = []
-    try: 
-        for dataset in datasets:
+        out_body = []
+        for dataset in datasets_list_obj:
             ref_str = getattr(dataset, "ref", "None")
             title_str = getattr(dataset, "title", "None")
-            
             out_body.append({
-                "title": title_str,
                 "ref": ref_str,
+                "title": title_str,
+                "size": getattr(dataset, "size", getattr(dataset, "total_bytes", "None")),
+                "lastUpdated": getattr(dataset, "lastUpdated", getattr(dataset, "last_updated", "None")),
                 "downloadCount": getattr(dataset, "downloadCount", getattr(dataset, "download_count", "None")),
+                "voteCount": getattr(dataset, "voteCount", getattr(dataset, "vote_count", "None")),
                 "usabilityRating": getattr(dataset, "usabilityRating", getattr(dataset, "usability_rating", "None")),
             })
-            
-            
+
             if ref_str != "None":
                 DATASET_CACHE.setdefault(ref_str, {})["title"] = title_str
+
         return {"datasets": out_body}
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code = 500, detail = "Kaggle api error: {}".format(e)) #bad request
-        
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Kaggle search error: {e}")
+
 @router.get("/datasets/{ref:path}/files")
 async def read_dataset_files(ref: str):
     if not ref or ref == "None":
         raise HTTPException(status_code=400, detail="Reference to dataset is required")
-        
-    try:
-        files_list_obj = require_kaggle_api().dataset_list_files(ref)
 
-        files = [f.name for f in files_list_obj.files] if hasattr(files_list_obj, "files") else []
-        
+    try:
+        # First try listing files via API without full download
+        api_inst = get_kaggle_api()
+        if api_inst is not None:
+            try:
+                files_list_obj = api_inst.dataset_list_files(ref)
+                if hasattr(files_list_obj, "files") and files_list_obj.files:
+                    files = [f.name for f in files_list_obj.files]
+                    return {"files": files}
+            except Exception:
+                pass
+
+        # Fallback to downloading and listing files directly
+        _, files = _download_and_list_files(ref)
         return {"files": files}
-        
+    except HTTPException:
+        raise
     except Exception as e:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Kaggle API error: {e}")
-
+        raise HTTPException(status_code=500, detail=f"Kaggle files error: {e}")
 
 @router.get("/datasets/{ref:path}/preview")
 async def read_dataset_preview(ref: str, file: str | None = None, lines: int = 10):
-   
     if not ref:
         raise HTTPException(status_code=400, detail="Reference to dataset is required")
 
-    # try to populate file list via Kaggle API (best-effort)
-    files = None
-    api_inst = get_kaggle_api()
-    if api_inst is not None:
-        try:
-            files_list_obj = api_inst.dataset_list_files(ref)
-            files = [f.name for f in files_list_obj.files] if hasattr(files_list_obj, "files") else None
-            if files:
-                DATASET_CACHE.setdefault(ref, {})["files"] = files
-        except Exception:
-            # non-fatal; proceed to kagglehub load which may still work
-            files = DATASET_CACHE.get(ref, {}).get("files")
-
-    target_file = file
-    if not target_file and files:
-        csvs = [f for f in files if f.lower().endswith(".csv")]
-        target_file = csvs[0] if csvs else files[0]
-
     try:
-        # file -> df
-        df_obj = kagglehub.dataset_load(KaggleDatasetAdapter.PANDAS, ref, target_file)
-    except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"KaggleHub error: {e}")
+        print('reading dataset')
+        dataset_dir, available_files = _download_and_list_files(ref)
+        if not available_files:
+            raise HTTPException(status_code=404, detail="No files found in dataset")
 
-    if df_obj is None:
-        raise HTTPException(status_code=404, detail="Dataset or file not found")
+        # Pick chosen file (prefer CSV if not specified)
+        chosen_file = file
+        if not chosen_file or chosen_file not in available_files:
+            csvs = [f for f in available_files if f.lower().endswith(".csv")]
+            chosen_file = csvs[0] if csvs else available_files[0]
 
-    try:
-        # if kagglehub returned a mapping of files, pick requested file or the first available.
-        chosen_file = target_file
-        df = None
-        if isinstance(df_obj, dict):
-            if chosen_file and chosen_file in df_obj:
-                df = df_obj[chosen_file]
-            else:
-                # pick first dataframe
-                chosen_file, df = next(iter(df_obj.items()))
-        else:
-            df = df_obj
-            # if no explicit file and files list exists, set chosen_file to first csv-like file
-            if not chosen_file and files:
-                csvs = [f for f in files if f.lower().endswith(".csv")]
-                chosen_file = csvs[0] if csvs else files[0]
-        if hasattr(df, "head") and hasattr(df, "to_dict"):
-            preview_df = df.head(lines)
-            records = preview_df.to_dict(orient="records")
-            columns = list(preview_df.columns)
-            resp = {"ref": ref, "file": chosen_file, "columns": columns, "preview": records}
-            if files:
-                resp["files"] = files
-            return resp
-        # fallback for non-pandas iterables: coerce rows to lists
-        rows = []
-        cols = list(df.columns) if hasattr(df, "columns") else None
-        for i, row in enumerate(df):
-            if i >= lines:
-                break
-            # row may be a Series or tuple
-            if hasattr(row, "to_list"):
-                rows.append(row.to_list())
-            elif isinstance(row, (list, tuple)):
-                rows.append(list(row))
-            elif isinstance(row, dict):
-                rows.append(row)
-            else:
-                rows.append(str(row))
-        resp = {"ref": ref, "file": chosen_file, "columns": cols, "preview": rows}
-        if files:
-            resp["files"] = files
-        return resp
+        df = _load_dataframe(dataset_dir, chosen_file, max_rows=lines)
+
+        # Use pandas to_json to convert NaN, Infinity, -Infinity to compliant JSON null values
+        records = json.loads(df.to_json(orient="records"))
+        columns = list(df.columns)
+
+        return {
+            "ref": ref,
+            "file": chosen_file,
+            "files": available_files,
+            "columns": columns,
+            "preview": records,
+        }
     except HTTPException:
         raise
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Error preparing preview: {e}")
-    
+
 @router.get("/datasets/{ref:path}")
 async def read_dataset(ref: str, file: str | None = None):
     try:
-        target_file = file
-        api_inst = get_kaggle_api()
-        if not target_file and api_inst is not None:
-            try:
-                files_list_obj = api_inst.dataset_list_files(ref)
-                files = [f.name for f in files_list_obj.files] if hasattr(files_list_obj, "files") else []
-                if files:
-                    csvs = [f for f in files if f.lower().endswith(".csv")]
-                    target_file = csvs[0] if csvs else files[0]
-            except Exception:
-                target_file = file
+        dataset_dir, available_files = _download_and_list_files(ref)
+        if not available_files:
+            raise HTTPException(status_code=404, detail="No files found in dataset")
 
-        df_obj = kagglehub.dataset_load(KaggleDatasetAdapter.PANDAS, ref, target_file)
-        
+        chosen_file = file
+        if not chosen_file or chosen_file not in available_files:
+            csvs = [f for f in available_files if f.lower().endswith(".csv")]
+            chosen_file = csvs[0] if csvs else available_files[0]
 
+        df = _load_dataframe(dataset_dir, chosen_file)
 
-        if isinstance(df_obj, dict):
-            df = df_obj.get(target_file, next(iter(df_obj.values())))
-        else:
-            df = df_obj
-        
         headers = list(df.columns)
-
         data_arrays = json.loads(df.to_json(orient="values"))
-
         dataset_name = DATASET_CACHE.get(ref, {}).get("title", ref.split("/")[-1])
 
-        return {"dataset": {
-            "name": dataset_name,
-            "headers": headers,
-            "data": data_arrays
-
-        }}
+        return {
+            "dataset": {
+                "name": dataset_name,
+                "file": chosen_file,
+                "headers": headers,
+                "data": data_arrays,
+            }
+        }
     except HTTPException:
         raise
     except Exception as e:
-        # This will print the exact line that failed in your server terminal!
-        traceback.print_exc() 
-        raise HTTPException(status_code=500, detail=f"Error formatting dataset: {str(e)}")
-
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error formatting dataset: {e}")
 
 app.include_router(router)
+
