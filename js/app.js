@@ -22,6 +22,7 @@ window.addEventListener('DOMContentLoaded', () => {
   NB.GAMIFICATION.init();
   NB.WORKSPACE.init();
   if (NB.AUTH) NB.AUTH.init();
+  if (NB.CARDS) NB.CARDS.init();
   NB.VISUALIZER.setCharacterEmotion('idle');
 
   // Initial UI render
@@ -29,6 +30,7 @@ window.addEventListener('DOMContentLoaded', () => {
   updateInspectorBadges();
   updateInspectorMission();
   renderNavMissions();
+  setupModeToggle();
 
   // ── Run / Stop Controls ────────────────────────────────────────────────────
   const runBtn     = document.getElementById('run-btn');
@@ -50,8 +52,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (statusText) statusText.textContent = 'Running…';
     if (statusDot)  statusDot.classList.add('running');
 
-    // Auto-switch to Stage pane when execution starts
-    switchInspectorTab('stage');
+    // Auto-switch to Console pane when execution starts so logs stream live
+    switchInspectorTab('console');
 
     const stacks = NB.WORKSPACE.getStacks();
     if (stacks.length === 0 || stacks.every(s => s.length === 0)) {
@@ -347,6 +349,50 @@ window.addEventListener('DOMContentLoaded', () => {
     }).join('');
 
     toggleModal('missions-modal', true);
+  }
+
+  // ── Mode Toggle (Studio ⇄ Playground) ───────────────────────────────────
+  function updateModeUI(mode) {
+    const isPlayground = mode === 'playground';
+    const studioBtn = document.getElementById('mode-studio-btn');
+    const playBtn = document.getElementById('mode-playground-btn');
+    if (studioBtn) {
+      studioBtn.classList.toggle('active', !isPlayground);
+      studioBtn.setAttribute('aria-selected', String(!isPlayground));
+    }
+    if (playBtn) {
+      playBtn.classList.toggle('active', isPlayground);
+      playBtn.setAttribute('aria-selected', String(isPlayground));
+    }
+
+    // In Playground mode, hide missions tab in inspector and route to Stage if currently on Mission
+    const missionTab = document.querySelector('.inspector-tab[data-pane="mission"]');
+    if (missionTab) {
+      missionTab.style.display = isPlayground ? 'none' : '';
+    }
+    const currentTab = document.querySelector('.inspector-tab.active');
+    if (isPlayground && currentTab?.dataset.pane === 'mission') {
+      switchInspectorTab('stage');
+    }
+  }
+
+  function setupModeToggle() {
+    document.querySelectorAll('.mode-toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.mode;
+        if (mode && NB.MODE) {
+          NB.MODE.set(mode);
+        }
+      });
+    });
+
+    if (NB.MODE) {
+      updateModeUI(NB.MODE.get());
+      NB.MODE.onChange((newMode) => {
+        updateModeUI(newMode);
+        NB.VISUALIZER.log(`Switched to ${newMode === 'studio' ? 'Studio (guided learning)' : 'Playground (sandbox)'} mode.`, 'info');
+      });
+    }
   }
 
   // ── Inspector Tab Switch ──────────────────────────────────────────────────

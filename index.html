@@ -62,12 +62,23 @@
         <span id="speed-label" class="speed-val">Normal</span>
       </div>
 
-      <!-- Right: Status + User -->
+      <!-- Right: Mode toggle + User -->
       <div id="header-right">
-        <div id="status-bar">
-          <span id="status-dot"></span>
-          <span id="status-text">Ready</span>
-          <span id="block-count" class="block-count-badge">0 blocks</span>
+        <div id="mode-toggle" class="mode-toggle" role="tablist" aria-label="Workspace mode">
+          <button id="mode-studio-btn" class="mode-toggle-btn active" role="tab" aria-selected="true" data-mode="studio" title="Studio: Guided with missions and explanation cards">
+            <svg class="mode-icon" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M6 1.5L9.5 3.5V8.5L6 10.5L2.5 8.5V3.5L6 1.5Z" stroke-linejoin="round"/>
+              <path d="M6 1.5V10.5M2.5 3.5L9.5 8.5M2.5 8.5L9.5 3.5"/>
+            </svg>
+            <span>Studio</span>
+          </button>
+          <button id="mode-playground-btn" class="mode-toggle-btn" role="tab" aria-selected="false" data-mode="playground" title="Playground: Self-guided sandbox with no missions or card popups">
+            <svg class="mode-icon" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M2 10L10 2M2 2L10 10" stroke-linecap="round"/>
+              <circle cx="6" cy="6" r="4.5"/>
+            </svg>
+            <span>Playground</span>
+          </button>
         </div>
 
         <!-- XP Pill -->
@@ -212,15 +223,19 @@
           </div>
         </div>
 
-        <!-- PANE 2: Stage (AI output + robot + charts) -->
+        <!-- PANE 2: Stage (Datasets & Visualizations) -->
         <div id="pane-stage" class="inspector-pane hidden" role="tabpanel">
           <div id="ai-stage">
-            <!-- Minimal agent indicator (no toy robot) -->
-            <div id="ai-character" aria-hidden="true">
-              <div class="agent-dot"></div>
-            </div>
-
             <div id="stage-output">
+              <div id="stage-empty" class="stage-empty-placeholder">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="stage-empty-icon" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <path d="M3 9h18" />
+                  <path d="M9 21V9" />
+                </svg>
+                <div class="stage-empty-title">Stage Display</div>
+                <div class="stage-empty-desc">Run a dataset preview or visualization block to display tables and graphs here.</div>
+              </div>
               <div id="stage-message" class="hidden" aria-live="polite"></div>
               <canvas id="stage-chart" class="hidden" aria-label="Visualization chart"></canvas>
               <div id="stage-visualization" class="hidden" aria-live="polite"></div>
@@ -423,7 +438,10 @@
     </div>
 
     <!-- Scripts (order matters) -->
+    <script src="js/mode.js"></script>
     <script src="js/blocks.js"></script>
+    <script src="js/explanations.js"></script>
+    <script src="js/cards.js"></script>
     <script src="js/gamification.js"></script>
     <script src="js/visualizer.js"></script>
     <script src="js/executor.js"></script>

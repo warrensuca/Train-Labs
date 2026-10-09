@@ -29,7 +29,8 @@ NB.VISUALIZER = (() => {
   }
 
   // ── Stage Management ───────────────────────────────────────────────────────
-  function clearStage() {
+  function clearStage(showEmpty = true) {
+    const emptyEl = document.getElementById('stage-empty');
     const msg = document.getElementById('stage-message');
     const chartEl = document.getElementById('stage-chart');
     const viz = document.getElementById('stage-visualization');
@@ -37,81 +38,100 @@ NB.VISUALIZER = (() => {
     if (chartEl) chartEl.classList.add('hidden');
     if (viz) { viz.classList.add('hidden'); viz.innerHTML = ''; }
     if (activeChart) { activeChart.destroy(); activeChart = null; }
+    if (emptyEl) emptyEl.classList.toggle('hidden', !showEmpty);
   }
 
-  function showMessage(text) {
-    clearStage();
-    const msg = document.getElementById('stage-message');
-    if (!msg) return;
-    msg.classList.remove('hidden');
-    msg.innerHTML = `<div class="speech-bubble">${text}</div>`;
-    setCharacterEmotion('happy');
+  function showMessage(text, type = 'info') {
+    // Stage is reserved exclusively for datasets and graphs.
+    // All speech, status, and feedback messages route directly to the console.
+    log(text, type);
   }
 
   function showVisualization(html) {
-    clearStage();
+    clearStage(false);
     const viz = document.getElementById('stage-visualization');
     if (!viz) return;
     viz.classList.remove('hidden');
     viz.innerHTML = html;
+    NB.switchInspectorTab?.('stage');
   }
 
-  // ── Character Emotions ─────────────────────────────────────────────────────
-  function setCharacterEmotion(emotion) {
-    const char = document.getElementById('ai-character');
-    if (!char) return;
-    char.dataset.emotion = emotion;
-    const eyes = char.querySelectorAll('.bot-eye');
-    const mouth = char.querySelector('.bot-mouth');
-    const chest = char.querySelector('.bot-chest-light');
-
-    const emotionStyles = {
-      idle:      { eyeClass: '', mouthClass: '',       chestColor: '#818CF8' },
-      happy:     { eyeClass: 'happy', mouthClass: 'smile',    chestColor: '#10B981' },
-      thinking:  { eyeClass: 'thinking', mouthClass: 'flat',  chestColor: '#F59E0B' },
-      excited:   { eyeClass: 'wide', mouthClass: 'big-smile', chestColor: '#F97316' },
-      sad:       { eyeClass: 'sad', mouthClass: 'frown',      chestColor: '#EF4444' },
-      working:   { eyeClass: 'focused', mouthClass: 'flat',   chestColor: '#3B82F6' },
-    };
-    const s = emotionStyles[emotion] || emotionStyles.idle;
-    eyes.forEach(e => { e.className = 'bot-eye ' + s.eyeClass; });
-    if (mouth) mouth.className = 'bot-mouth ' + s.mouthClass;
-    if (chest) chest.style.background = s.chestColor;
-  }
+  // ── Character Emotions (no-op, robot removed) ──────────────────────────────
+  function setCharacterEmotion() {}
 
   // Training overlay visual cue removed per request
   function showTrainingOverlay() {}
 
-  // ── Dataset Preview Table ──────────────────────────────────────────────────
+  // ── Dataset Preview Table (Modern & Clean) ─────────────────────────────────
   function showDatasetPreview(dataset) {
     if (!dataset || !dataset.data || !dataset.headers) {
-      showMessage('⚠️ No dataset loaded yet!');
+      log('⚠️ No dataset loaded yet!', 'warn');
       return;
     }
-    const maxRows = Math.min(dataset.data.length, 8);
+    const maxRows = Math.min(dataset.data.length, 50);
     const rows = dataset.data.slice(0, maxRows);
+    const esc = (s) =>
+      String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const formatCell = (v) => {
+      if (v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v))) {
+        return '<span class="cell-null">—</span>';
+      }
+      if (typeof v === 'number') {
+        return Number.isInteger(v) ? String(v) : v.toFixed(3).replace(/\.?0+$/, '');
+      }
+      return esc(v);
+    };
+
     let html = `
       <div class="stage-table-wrap">
-        <div class="stage-table-title">📋 ${dataset.name || 'Dataset'} — ${dataset.data.length} rows × ${dataset.headers.length} columns</div>
-        <table class="stage-table">
-          <thead><tr>${dataset.headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
-          <tbody>
-            ${rows.map(row => `<tr>${row.map(v => `<td>${typeof v === 'number' ? v.toFixed(3).replace(/\.?0+$/, '') : v}</td>`).join('')}</tr>`).join('')}
-          </tbody>
-        </table>
-        ${dataset.data.length > maxRows ? `<div class="table-more">... and ${dataset.data.length - maxRows} more rows</div>` : ''}
+        <div class="stage-table-header">
+          <div class="stage-table-info">
+            <span class="stage-table-name">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              ${esc(dataset.name || 'Dataset')}
+            </span>
+            <span class="stage-table-badge">${dataset.data.length.toLocaleString()} rows</span>
+            <span class="stage-table-badge">${dataset.headers.length} cols</span>
+          </div>
+        </div>
+        <div class="stage-table-scroll">
+          <table class="stage-table">
+            <thead>
+              <tr>
+                <th class="stage-col-idx">#</th>
+                ${dataset.headers.map((h) => `<th>${esc(h)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (row, idx) => `<tr>
+                <td class="stage-col-idx">${idx + 1}</td>
+                ${row.map((v) => `<td>${formatCell(v)}</td>`).join('')}
+              </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+        ${
+          dataset.data.length > maxRows
+            ? `<div class="stage-table-footer">Showing first ${maxRows} of ${dataset.data.length.toLocaleString()} rows</div>`
+            : ''
+        }
       </div>`;
     showVisualization(html);
-    log(`📋 Showing preview: ${dataset.data.length} rows, ${dataset.headers.length} columns`, 'info');
+    log(`📋 Displaying dataset preview: ${dataset.name || 'Dataset'} (${dataset.data.length} rows, ${dataset.headers.length} columns)`, 'info');
   }
 
   // ── Bar Chart ──────────────────────────────────────────────────────────────
   function showBarChart(labels, values, title, colors) {
-    clearStage();
+    clearStage(false);
     const chartEl = document.getElementById('stage-chart');
     if (!chartEl) return;
     chartEl.classList.remove('hidden');
     if (activeChart) activeChart.destroy();
+    NB.switchInspectorTab?.('stage');
 
     const palette = colors || labels.map((_, i) => {
       const hues = [265, 215, 160, 45, 25, 0, 200];
@@ -151,11 +171,12 @@ NB.VISUALIZER = (() => {
 
   // ── Line Chart (Training History) ─────────────────────────────────────────
   function showLineChart(history, title) {
-    clearStage();
+    clearStage(false);
     const chartEl = document.getElementById('stage-chart');
     if (!chartEl) return;
     chartEl.classList.remove('hidden');
     if (activeChart) activeChart.destroy();
+    NB.switchInspectorTab?.('stage');
 
     const epochs = history.loss.map((_, i) => `Epoch ${i + 1}`);
     const datasets = [
@@ -209,12 +230,13 @@ NB.VISUALIZER = (() => {
 
   // ── Scatter Plot ───────────────────────────────────────────────────────────
   function showScatterPlot(dataset, xCol, yCol) {
-    if (!dataset) { showMessage('⚠️ Load a dataset first!'); return; }
-    clearStage();
+    if (!dataset) { log('⚠️ Load a dataset first!', 'warn'); return; }
+    clearStage(false);
     const chartEl = document.getElementById('stage-chart');
     if (!chartEl) return;
     chartEl.classList.remove('hidden');
     if (activeChart) activeChart.destroy();
+    NB.switchInspectorTab?.('stage');
 
     // Group by label (last column)
     const labelCol = dataset.headers.length - 1;
@@ -248,12 +270,13 @@ NB.VISUALIZER = (() => {
 
   // ── Cluster Plot (K-Means) ─────────────────────────────────────────────────
   function showClusterPlot(rows, labels, centroids, xCol, yCol, headers) {
-    if (!rows || !rows.length) { showMessage('⚠️ No data to plot!'); return; }
-    clearStage();
+    if (!rows || !rows.length) { log('⚠️ No data to plot!', 'warn'); return; }
+    clearStage(false);
     const chartEl = document.getElementById('stage-chart');
     if (!chartEl) return;
     chartEl.classList.remove('hidden');
     if (activeChart) activeChart.destroy();
+    NB.switchInspectorTab?.('stage');
 
     const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#06B6D4', '#EC4899', '#84CC16', '#F97316', '#6366F1'];
     const k = centroids.length;
@@ -613,7 +636,8 @@ NB.VISUALIZER = (() => {
 
   // ── Regression Line Chart ──────────────────────────────────────────────────
   function showRegressionLine(points, line, xName, yName, modelName) {
-    clearStage();
+    clearStage(false);
+    NB.switchInspectorTab?.('stage');
     const pts = points.map((p) => ({ x: +p.x, y: +p.y }));
     let ln = line.map((p) => ({ x: +p.x, y: +p.y }));
     ln = ln.sort((a, b) => a.x - b.x);
@@ -704,11 +728,12 @@ NB.VISUALIZER = (() => {
 
   // ── ROC Curve ──────────────────────────────────────────────────────────────
   function showROCCurve(fpr, tpr, auc, modelName, posClass, negClass, isMulticlass) {
-    clearStage();
+    clearStage(false);
     const chartEl = document.getElementById('stage-chart');
     if (!chartEl) return;
     chartEl.classList.remove('hidden');
     if (activeChart) activeChart.destroy();
+    NB.switchInspectorTab?.('stage');
 
     const aucPct = Math.round(auc * 100);
     const rocPoints = fpr.map((x, i) => ({ x, y: tpr[i] }));

@@ -395,6 +395,7 @@ NB.WORKSPACE = (() => {
 
     attachDragHandlers(el, instance);
     NB.GAMIFICATION.awardXP(1, "Added block");
+    if (NB.EVENTS) NB.EVENTS.emit("block_added", { defId: instance.defId, instance });
     return instance;
   }
 
@@ -925,8 +926,13 @@ NB.WORKSPACE = (() => {
     if (inner) inner.style.transform = `scale(${scale})`;
   }
 
-  // ── Save / Load ────────────────────────────────────────────────────────────
-  function saveWorkspace() {
+  // ── Save / Load (Isolated by Mode: Studio vs Playground) ────────────────────
+  function getStorageKey() {
+    const mode = NB.MODE ? NB.MODE.get() : "studio";
+    return `neuralblocks_workspace_${mode}_v1`;
+  }
+
+  function saveWorkspace(silent = false) {
     const data = blocks.map((b) => {
       const inputsCopy = { ...(b.inputs || {}) };
       delete inputsCopy.customDataset;
@@ -940,18 +946,29 @@ NB.WORKSPACE = (() => {
         childId: b.childId,
       };
     });
-    localStorage.setItem("neuralblocks_workspace_v1", JSON.stringify(data));
-    NB.VISUALIZER.log("💾 Workspace saved!", "success");
+    localStorage.setItem(getStorageKey(), JSON.stringify(data));
+    if (!silent) NB.VISUALIZER.log("💾 Workspace saved!", "success");
   }
 
   function loadWorkspace() {
     try {
-      const saved = localStorage.getItem("neuralblocks_workspace_v1");
-      if (!saved) return;
-      const data = JSON.parse(saved);
+      const key = getStorageKey();
+      let saved = localStorage.getItem(key);
+      // Backwards-compatibility migration for studio mode
+      if (!saved && (!NB.MODE || NB.MODE.isStudio())) {
+        saved = localStorage.getItem("neuralblocks_workspace_v1");
+      }
       clearWorkspace();
       const canvas = document.getElementById("workspace-inner");
       if (!canvas) return;
+
+      if (!saved) {
+        const hint = canvas.querySelector(".workspace-hint");
+        if (hint) hint.style.display = "";
+        return;
+      }
+
+      const data = JSON.parse(saved);
       const hint = canvas.querySelector(".workspace-hint");
       if (hint && data.length > 0) hint.style.display = "none";
 
@@ -1073,6 +1090,36 @@ NB.WORKSPACE = (() => {
     // Load saved workspace
     loadWorkspace();
 
+    // Listen to mode switches (Studio vs Playground) to swap isolated workspaces
+    if (NB.MODE) {
+      NB.MODE.onChange((newMode, prevMode) => {
+        // Save the previous mode's blocks silently before loading
+        if (prevMode) {
+          const prevKey = `neuralblocks_workspace_${prevMode}_v1`;
+          const data = blocks.map((b) => {
+            const inputsCopy = { ...(b.inputs || {}) };
+            delete inputsCopy.customDataset;
+            return {
+              id: b.id,
+              defId: b.defId,
+              inputs: inputsCopy,
+              x: b.x,
+              y: b.y,
+              parentId: b.parentId,
+              childId: b.childId,
+            };
+          });
+          localStorage.setItem(prevKey, JSON.stringify(data));
+        }
+        // Load the new mode's workspace
+        loadWorkspace();
+        // If empty in this mode, optionally seed with a starter block
+        if (blocks.length === 0) {
+          addBlockToWorkspace("when_run", 80, 60);
+        }
+      });
+    }
+
     // Add a starter "when run clicked" block if workspace is empty
     if (blocks.length === 0) {
       setTimeout(() => {
@@ -1088,5 +1135,7 @@ NB.WORKSPACE = (() => {
     clearWorkspace,
     renderPalette,
     updateBlockCount,
+    saveWorkspace,
+    loadWorkspace,
   };
 })();
