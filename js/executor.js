@@ -1145,7 +1145,8 @@ NB.EXECUTOR = (() => {
       // ── DATA ──
       case "load_dataset": {
         let ds = null;
-        if (inp.dataset === "Custom CSV") {
+        const datasetName = inp.dataset || "Iris Flowers";
+        if (datasetName === "Custom CSV") {
           // Check this specific block instance first, then fallback
           ds =
             block.customDataset ||
@@ -1166,17 +1167,17 @@ NB.EXECUTOR = (() => {
             data: ds.data || [],
           };
         } else {
-          ds = DATASETS[inp.dataset];
+          ds = DATASETS[datasetName];
         }
         if (!ds) {
-          V.log(`❌ Dataset "${inp.dataset}" not found`, "error");
+          V.log(`❌ Dataset "${datasetName}" not found`, "error");
           break;
         }
         ctx.dataset = JSON.parse(JSON.stringify(ds));
         ctx.trainData = null;
         ctx.testData = null;
         const displayName =
-          inp.dataset === "Custom CSV" ? ds.name || "Custom CSV" : inp.dataset;
+          datasetName === "Custom CSV" ? ds.name || "Custom CSV" : datasetName;
         V.log(
           `✅ Loaded "${displayName}" — ${ds.data.length} rows, ${ds.headers.length} cols`,
           "success",

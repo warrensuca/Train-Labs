@@ -100,6 +100,7 @@ NB.BLOCKS = [
           "MNIST Digits (100 samples)",
           "Custom CSV",
         ],
+        default: "Iris Flowers",
       },
     ],
     tooltip:

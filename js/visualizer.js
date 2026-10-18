@@ -622,11 +622,12 @@ NB.VISUALIZER = (() => {
           <svg viewBox="0 0 100 100" class="acc-ring">
             <circle cx="50" cy="50" r="42" fill="none" stroke="#1F2937" stroke-width="10"/>
             <circle cx="50" cy="50" r="42" fill="none" stroke="${color}" stroke-width="10"
+              transform="rotate(-90 50 50)"
               stroke-dasharray="${pct * 2.639} ${(100 - pct) * 2.639}"
-              stroke-dashoffset="66" stroke-linecap="round"
+              stroke-linecap="round"
               style="transition:stroke-dasharray 1s ease;"/>
-            <text x="50" y="46" text-anchor="middle" fill="${color}" font-size="22" font-weight="bold" font-family="Nunito">${pct}%</text>
-            <text x="50" y="60" text-anchor="middle" fill="#9CA3AF" font-size="9" font-family="Nunito">accuracy</text>
+            <text x="50" y="48" text-anchor="middle" fill="${color}" font-size="22" font-weight="bold" >${pct}%</text>
+            <text x="50" y="62" text-anchor="middle" fill="#9CA3AF" font-size="9" >accuracy</text>
           </svg>
         </div>
         <div class="acc-grade" style="color:${color}">${grade}</div>

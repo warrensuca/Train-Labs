@@ -32,8 +32,13 @@ NB.WORKSPACE = (() => {
     if (!def) return null;
     const inputs = {};
     def.label.forEach((item) => {
-      if (typeof item === "object" && item.name)
-        inputs[item.name] = item.default ?? "";
+      if (typeof item === "object" && item.name) {
+        inputs[item.name] =
+          item.default ??
+          (item.type === "dropdown" && Array.isArray(item.options)
+            ? item.options[0]
+            : "");
+      }
     });
     return {
       id: genId(),
@@ -192,7 +197,15 @@ NB.WORKSPACE = (() => {
         if (typeof item === "string") {
           return `<span class="block-label-text">${item}</span>`;
         }
-        const val = inputs[item.name] ?? item.default ?? "";
+        const defaultVal =
+          item.default ??
+          (item.type === "dropdown" && Array.isArray(item.options)
+            ? item.options[0]
+            : "");
+        const val =
+          inputs[item.name] !== undefined && inputs[item.name] !== ""
+            ? inputs[item.name]
+            : defaultVal;
         if (item.type === "dropdown") {
           if (isReadonly)
             return `<span class="block-input-pill">${val || item.options[0]}</span>`;
@@ -266,9 +279,14 @@ NB.WORKSPACE = (() => {
         cue.title = "Downloading dataset from Kaggle...";
       } else if (instance.customDataset) {
         const rowCount = instance.customDataset.data ? instance.customDataset.data.length : 0;
-        const dsName = instance.customDataset.name || "Custom CSV";
+        const slug = (instance.customDataset.kaggleId || instance.customDataset.ref || "").split("/").pop();
+        const fileName = instance.customDataset.fileName || instance.customDataset.file || "";
+        const dsLabel =
+          slug && fileName
+            ? `${slug} / ${fileName}`
+            : instance.customDataset.name || fileName || "Custom CSV";
         cue.className = "dataset-mini-cue loaded";
-        cue.innerHTML = `✓ ${escapeHtml(dsName)} (${rowCount > 1000 ? (rowCount / 1000).toFixed(1) + "k" : rowCount})`;
+        cue.innerHTML = `✓ ${escapeHtml(dsLabel)} (${rowCount > 1000 ? (rowCount / 1000).toFixed(1) + "k" : rowCount})`;
         cue.title = "Click to change Kaggle dataset";
       } else {
         cue.className = "dataset-mini-cue empty";
@@ -309,8 +327,14 @@ NB.WORKSPACE = (() => {
       <div class="block-connector-bottom"></div>
     `;
 
-    // Wire up input changes
+    // Wire up input changes and ensure initial values are synced
     el.querySelectorAll("[data-input]").forEach((inp) => {
+      if (
+        instance.inputs[inp.dataset.input] === undefined ||
+        instance.inputs[inp.dataset.input] === ""
+      ) {
+        instance.inputs[inp.dataset.input] = inp.value;
+      }
       inp.addEventListener("change", () => {
         instance.inputs[inp.dataset.input] = inp.value;
         updateBlockCount();
@@ -673,7 +697,7 @@ NB.WORKSPACE = (() => {
         kaggleResults.innerHTML = items
           .map(
             (it) => `
-              <div class="kaggle-item" data-ref="${escapeHtml(it.ref)}">
+              <div class="kaggle-item" data-ref="${escapeHtml(it.ref)}" data-title="${escapeHtml(it.title || it.ref)}">
                 <strong>${escapeHtml(it.title || it.ref)}</strong>
                 <div class="kaggle-item-meta">
                   <span>${escapeHtml(it.ref)}</span>
@@ -684,155 +708,203 @@ NB.WORKSPACE = (() => {
           )
           .join("");
 
-        kaggleResults.querySelectorAll(".kaggle-item").forEach((el) =>
-          el.addEventListener("click", async () => {
-            const ref = el.dataset.ref;
-            kaggleResults.querySelectorAll(".kaggle-item").forEach(k => k.classList.toggle("selected", k === el));
+        async function loadAndRenderPreview(ref, datasetTitle, requestedFile = null) {
+          kagglePreview.innerHTML = `
+            <div style="padding:16px;text-align:center;color:var(--text-3);font-size:12px;">
+              <span class="mini-spinner" style="margin-right:6px;"></span> ${
+                requestedFile
+                  ? `Loading preview for ${escapeHtml(requestedFile)}...`
+                  : `Downloading & scanning files for ${escapeHtml(ref)}...`
+              }
+            </div>`;
 
-            // Small Visual Cue: Loading preview
-            kagglePreview.innerHTML = `
-              <div style="padding:16px;text-align:center;color:var(--text-3);font-size:12px;">
-                <span class="mini-spinner" style="margin-right:6px;"></span> Downloading & loading preview for ${escapeHtml(ref)}...
-              </div>`;
+          try {
+            const fileParam = requestedFile ? `&file=${encodeURIComponent(requestedFile)}` : "";
+            const pb = await fetchKaggleJson(
+              `/datasets/${encodeURIComponent(ref)}/preview?lines=20${fileParam}`,
+            );
 
-            try {
-              const pb = await fetchKaggleJson(
-                `/datasets/${encodeURIComponent(ref)}/preview?lines=20`,
-              );
+            const cols =
+              pb.columns ||
+              (pb.preview && pb.preview[0] && Array.isArray(pb.preview[0])
+                ? pb.preview[0].map((_, i) => `C${i}`)
+                : []);
+            const rows = normalizePreviewRows(pb.preview, cols);
+            const selectedFile = pb.selected_file || pb.file || "";
+            const files = Array.isArray(pb.files) && pb.files.length ? pb.files : selectedFile ? [selectedFile] : [];
+            const fileDetails =
+              Array.isArray(pb.file_details) && pb.file_details.length
+                ? pb.file_details
+                : files.map((f) => ({ path: f, filename: f.split("/").pop(), formatted_size: "" }));
 
-              const cols = pb.columns || (pb.preview && pb.preview[0] && Array.isArray(pb.preview[0]) ? pb.preview[0].map((_, i) => `C${i}`) : []);
-              const rows = normalizePreviewRows(pb.preview, cols);
-              const selectedFile = pb.file || "";
-
-              const previewTable = rows.length
+            const fileSelectorHtml =
+              files.length > 1
                 ? `
-                <div class="kaggle-preview-card">
-                  <div class="kaggle-preview-header">
-                    <span><strong>${escapeHtml(selectedFile || 'Data Preview')}</strong> (${cols.length} cols)</span>
-                    <span style="color:var(--text-3);font-size:10px;">Top ${rows.length} rows</span>
-                  </div>
-                  <div class="kaggle-preview-table-wrap">
-                    <table class="kaggle-preview-table">
-                      <thead>
-                        <tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>
-                      </thead>
-                      <tbody>
-                        ${rows.map(r => `<tr>${r.map(c => `<td>${escapeHtml(String(c === null || c === undefined ? '—' : c).slice(0, 45))}</td>`).join('')}</tr>`).join('')}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>`
-                : '<div class="muted" style="padding:10px;text-align:center;">No preview rows available.</div>';
+              <div class="kaggle-file-selector-bar">
+                <label for="kaggle-file-select" class="kaggle-file-label">Dataset Files:</label>
+                <select id="kaggle-file-select" class="kaggle-file-select">
+                  ${fileDetails
+                    .map(
+                      (fd) =>
+                        `<option value="${escapeHtml(fd.path)}" ${fd.path === selectedFile ? "selected" : ""}>${escapeHtml(fd.path)}${fd.formatted_size ? ` (${escapeHtml(fd.formatted_size)})` : ""}</option>`,
+                    )
+                    .join("")}
+                </select>
+                <span class="kaggle-file-count-badge">${files.length} files available</span>
+              </div>`
+                : "";
 
-              kagglePreview.innerHTML = `
-                ${previewTable}
-                <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;">
-                  <span style="font-size:11px;color:var(--text-3);">${selectedFile ? escapeHtml(selectedFile) : ''}</span>
-                  <button id="kaggle-select-btn" class="modal-btn" ${selectedFile ? "" : "disabled"} style="background:var(--accent);color:#fff;">
-                    Load this dataset
-                  </button>
+            const previewTable = rows.length
+              ? `
+              <div class="kaggle-preview-card">
+                <div class="kaggle-preview-header">
+                  <span><strong>${escapeHtml(selectedFile || "Data Preview")}</strong> (${cols.length} cols)</span>
+                  <span style="color:var(--text-3);font-size:10px;">Top ${rows.length} rows</span>
                 </div>
-                <div id="kaggle-load-status"></div>`;
+                <div class="kaggle-preview-table-wrap">
+                  <table class="kaggle-preview-table">
+                    <thead>
+                      <tr>${cols.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr>
+                    </thead>
+                    <tbody>
+                      ${rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(String(c === null || c === undefined ? "—" : c).slice(0, 45))}</td>`).join("")}</tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </div>`
+              : '<div class="muted" style="padding:10px;text-align:center;">No preview rows available.</div>';
 
-              document.getElementById("kaggle-select-btn")?.addEventListener("click", async () => {
-                const btn = document.getElementById("kaggle-select-btn");
-                const statusDiv = document.getElementById("kaggle-load-status");
-                const statusText = document.getElementById("status-text");
-                const statusDot = document.getElementById("status-dot");
+            kagglePreview.innerHTML = `
+              ${fileSelectorHtml}
+              ${previewTable}
+              <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:11px;color:var(--text-3);font-family:var(--font-mono);">${selectedFile ? escapeHtml(selectedFile) : ""}</span>
+                <button id="kaggle-select-btn" class="modal-btn" ${selectedFile ? "" : "disabled"} style="background:var(--accent);color:#fff;">
+                  Load this dataset
+                </button>
+              </div>
+              <div id="kaggle-load-status"></div>`;
 
-                // Target the specific block requesting this dataset
-                let targetBlock = blocks.find((b) => b.id === activeDatasetBlockId);
-                if (!targetBlock) {
-                  // Fallback: look for a load_dataset block that needs data
-                  targetBlock =
-                    blocks.find(
-                      (b) =>
-                        b.defId === "load_dataset" &&
-                        b.inputs?.dataset === "Custom CSV" &&
-                        !b.customDataset,
-                    ) ||
-                    blocks.find(
-                      (b) =>
-                        b.defId === "load_dataset" &&
-                        b.inputs?.dataset === "Custom CSV",
-                    );
-                }
+            document.getElementById("kaggle-file-select")?.addEventListener("change", (e) => {
+              const newFile = e.target.value;
+              if (newFile && newFile !== selectedFile) {
+                loadAndRenderPreview(ref, datasetTitle, newFile);
+              }
+            });
+
+            document.getElementById("kaggle-select-btn")?.addEventListener("click", async () => {
+              const btn = document.getElementById("kaggle-select-btn");
+              const statusDiv = document.getElementById("kaggle-load-status");
+              const statusText = document.getElementById("status-text");
+              const statusDot = document.getElementById("status-dot");
+
+              // Target the specific block requesting this dataset
+              let targetBlock = blocks.find((b) => b.id === activeDatasetBlockId);
+              if (!targetBlock) {
+                targetBlock =
+                  blocks.find(
+                    (b) =>
+                      b.defId === "load_dataset" &&
+                      b.inputs?.dataset === "Custom CSV" &&
+                      !b.customDataset,
+                  ) ||
+                  blocks.find(
+                    (b) =>
+                      b.defId === "load_dataset" &&
+                      b.inputs?.dataset === "Custom CSV",
+                  );
+              }
+
+              if (targetBlock) {
+                targetBlock.customDatasetLoading = true;
+                updateBlockDatasetMiniCue(targetBlock);
+              }
+
+              if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<span class="mini-spinner" style="margin-right:6px;"></span> Loading…`;
+              }
+              if (statusText) statusText.textContent = "Loading dataset…";
+              if (statusDot) statusDot.classList.add("running");
+
+              try {
+                const datasetBody = await fetchKaggleJson(
+                  `/datasets/${encodeURIComponent(ref)}?file=${encodeURIComponent(selectedFile)}`,
+                );
+                const rawDs = datasetBody.dataset || {};
+                const baseTitle = rawDs.name || datasetTitle || ref.split("/").pop();
+                const displayName =
+                  files.length > 1 && selectedFile
+                    ? `${baseTitle} (${selectedFile})`
+                    : baseTitle;
+                const customDs = {
+                  ...rawDs,
+                  kaggleId: ref,
+                  ref,
+                  fileName: selectedFile,
+                  file: selectedFile,
+                  name: displayName,
+                };
 
                 if (targetBlock) {
-                  targetBlock.customDatasetLoading = true;
+                  targetBlock.customDatasetLoading = false;
+                  targetBlock.customDataset = customDs;
+                  targetBlock.inputs.customDataset = customDs;
                   updateBlockDatasetMiniCue(targetBlock);
                 }
+                window.NB_CUSTOM_DATASET = customDs;
 
-                // Small Visual Cues: button + top status bar
                 if (btn) {
-                  btn.disabled = true;
-                  btn.innerHTML = `<span class="mini-spinner" style="margin-right:6px;"></span> Loading…`;
+                  btn.style.background = "var(--success)";
+                  btn.innerHTML = `✓ Loaded!`;
                 }
-                if (statusText) statusText.textContent = "Loading dataset…";
-                if (statusDot) statusDot.classList.add("running");
+                if (statusDiv) {
+                  statusDiv.innerHTML = `<div class="dataset-success-banner" style="margin-top:8px;">✓ Loaded "${escapeHtml(customDs.name)}" (${customDs.data?.length || 0} rows)</div>`;
+                }
+                if (statusText) statusText.textContent = "Dataset loaded";
+                if (statusDot) statusDot.classList.remove("running");
 
-                try {
-                  const datasetBody = await fetchKaggleJson(
-                    `/datasets/${encodeURIComponent(ref)}?file=${encodeURIComponent(selectedFile)}`,
+                if (window.NB?.VISUALIZER?.log) {
+                  window.NB.VISUALIZER.log(
+                    `📁 Loaded Custom CSV "${customDs.name}" (${customDs.data?.length || 0} rows)`,
+                    "success",
                   );
-                  const customDs = {
-                    ...(datasetBody.dataset || {}),
-                    ref,
-                    file: selectedFile,
-                  };
-
-                  if (targetBlock) {
-                    targetBlock.customDatasetLoading = false;
-                    targetBlock.customDataset = customDs;
-                    targetBlock.inputs.customDataset = customDs;
-                    updateBlockDatasetMiniCue(targetBlock);
-                  }
-                  window.NB_CUSTOM_DATASET = customDs; // Fallback reference
-
-                  if (btn) {
-                    btn.style.background = "var(--success)";
-                    btn.innerHTML = `✓ Loaded!`;
-                  }
-                  if (statusDiv) {
-                    statusDiv.innerHTML = `<div class="dataset-success-banner" style="margin-top:8px;">✓ Loaded "${escapeHtml(customDs.name)}" (${customDs.data?.length || 0} rows)</div>`;
-                  }
-                  if (statusText) statusText.textContent = "Dataset loaded";
-                  if (statusDot) statusDot.classList.remove("running");
-
-                  // Log to visualizer output
-                  if (window.NB?.VISUALIZER?.log) {
-                    window.NB.VISUALIZER.log(
-                      `📁 Loaded Custom CSV "${customDs.name}" (${customDs.data?.length || 0} rows)`,
-                      "success",
-                    );
-                  }
-
-                  setTimeout(() => {
-                    toggleModal("kaggle-search-modal", false);
-                    if (statusText) statusText.textContent = "Ready";
-                  }, 500);
-                } catch (err) {
-                  if (targetBlock) {
-                    targetBlock.customDatasetLoading = false;
-                    updateBlockDatasetMiniCue(targetBlock);
-                  }
-                  if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = `Retry Loading`;
-                  }
-                  if (statusDiv) {
-                    statusDiv.innerHTML = `<div class="dataset-error-banner" style="margin-top:8px;"><span>❌</span> <span>${escapeHtml(err.message)}</span></div>`;
-                  }
-                  if (statusText) statusText.textContent = "Load failed";
-                  if (statusDot) statusDot.classList.remove("running");
                 }
-              });
-            } catch (err) {
-              kagglePreview.innerHTML = `
-                <div class="dataset-error-banner" style="margin-top:8px;">
-                  <span>❌</span> <span>Preview failed: ${escapeHtml(err.message)}</span>
-                </div>`;
-            }
+
+                setTimeout(() => {
+                  toggleModal("kaggle-search-modal", false);
+                  if (statusText) statusText.textContent = "Ready";
+                }, 500);
+              } catch (err) {
+                if (targetBlock) {
+                  targetBlock.customDatasetLoading = false;
+                  updateBlockDatasetMiniCue(targetBlock);
+                }
+                if (btn) {
+                  btn.disabled = false;
+                  btn.innerHTML = `Retry Loading`;
+                }
+                if (statusDiv) {
+                  statusDiv.innerHTML = `<div class="dataset-error-banner" style="margin-top:8px;"><span>❌</span> <span>${escapeHtml(err.message)}</span></div>`;
+                }
+                if (statusText) statusText.textContent = "Load failed";
+                if (statusDot) statusDot.classList.remove("running");
+              }
+            });
+          } catch (err) {
+            kagglePreview.innerHTML = `
+              <div class="dataset-error-banner" style="margin-top:8px;">
+                <span>❌</span> <span>Preview failed: ${escapeHtml(err.message)}</span>
+              </div>`;
+          }
+        }
+
+        kaggleResults.querySelectorAll(".kaggle-item").forEach((el) =>
+          el.addEventListener("click", () => {
+            const ref = el.dataset.ref;
+            const title = el.dataset.title || ref;
+            kaggleResults.querySelectorAll(".kaggle-item").forEach((k) => k.classList.toggle("selected", k === el));
+            loadAndRenderPreview(ref, title, null);
           }),
         );
       }

@@ -64,24 +64,88 @@ def require_kaggle_api() -> Any:
         )
     return api
 
-def _download_and_list_files(ref: str) -> tuple[str, list[str]]:
-    """Download the dataset to /tmp cache and return (dataset_dir, relative_files_list)."""
-    dataset_dir = kagglehub.dataset_download(ref)
-    available_files = []
+def _format_size(size_bytes: int) -> str:
+    if size_bytes < 1024:
+        return f"{size_bytes} B"
+    elif size_bytes < 1024 * 1024:
+        return f"{size_bytes / 1024:.1f} KB"
+    else:
+        return f"{size_bytes / (1024 * 1024):.1f} MB"
+
+def _file_sort_key(meta: dict[str, Any]) -> tuple:
+    rel_path = meta["path"].replace("\\", "/")
+    fname = meta["filename"].lower()
+    stem = Path(fname).stem
+    depth = rel_path.count("/")
+
+    # Priority 0: canonical primary training/data files
+    if stem in ("train", "data", "main", "dataset", "training"):
+        name_rank = 0
+    elif "train" in stem or "data" in stem:
+        name_rank = 1
+    elif "test" in stem or "val" in stem or "eval" in stem:
+        name_rank = 3
+    elif "submission" in stem or "sample" in stem:
+        name_rank = 4
+    else:
+        name_rank = 2
+
+    # Prefer .csv first, then .tsv/.parquet/.json/.txt
+    ext_rank = 0 if fname.endswith(".csv") else (1 if fname.endswith((".tsv", ".parquet")) else 2)
+
+    # Sort by: extension rank, name priority, shallowest depth, largest file size first, alphabetical
+    return (ext_rank, name_rank, depth, -meta["size_bytes"], rel_path.lower())
+
+def find_csv_files(dataset_dir: str) -> list[dict[str, Any]]:
+    """Recursively scan dataset_dir for tabular files and return sorted metadata dicts."""
+    tabular_exts = (".csv", ".tsv", ".parquet", ".json", ".txt")
+    tabular_files: list[dict[str, Any]] = []
+    other_files: list[dict[str, Any]] = []
+
     for root, _, filenames in os.walk(dataset_dir):
         for fname in filenames:
-            if not fname.startswith(".") and not fname.endswith(".archive"):
-                rel_p = os.path.relpath(os.path.join(root, fname), dataset_dir)
-                available_files.append(rel_p)
-    return dataset_dir, available_files
+            if fname.startswith(".") or fname.endswith(".archive"):
+                continue
+            full_p = os.path.join(root, fname)
+            rel_p = os.path.relpath(full_p, dataset_dir).replace("\\", "/")
+            try:
+                sz = os.path.getsize(full_p)
+            except OSError:
+                sz = 0
+            meta = {
+                "path": rel_p,
+                "filename": fname,
+                "size_bytes": sz,
+                "formatted_size": _format_size(sz),
+            }
+            if fname.lower().endswith(tabular_exts):
+                tabular_files.append(meta)
+            else:
+                other_files.append(meta)
+
+    target_list = tabular_files if tabular_files else other_files
+    target_list.sort(key=_file_sort_key)
+    return target_list
+
+def _download_and_list_files(ref: str) -> tuple[str, list[str], list[dict[str, Any]]]:
+    """Download the dataset to /tmp cache and return (dataset_dir, relative_files_list, file_details)."""
+    dataset_dir = kagglehub.dataset_download(ref)
+    file_details = find_csv_files(dataset_dir)
+    available_files = [f["path"] for f in file_details]
+    return dataset_dir, available_files, file_details
 
 def _load_dataframe(dataset_dir: str, file_name: str, max_rows: int | None = None) -> pd.DataFrame:
-    full_path = os.path.join(dataset_dir, file_name)
+    norm_rel = os.path.normpath(file_name).lstrip(os.sep)
+    full_path = os.path.abspath(os.path.join(dataset_dir, norm_rel))
+    if not full_path.startswith(os.path.abspath(dataset_dir)):
+        raise HTTPException(status_code=400, detail="Invalid file path")
     if not os.path.exists(full_path):
         raise HTTPException(status_code=404, detail=f"File {file_name} not found in dataset")
 
     lower = file_name.lower()
-    if lower.endswith((".csv", ".txt")):
+    if lower.endswith(".tsv"):
+        df = pd.read_csv(full_path, sep="\t", nrows=max_rows, on_bad_lines="skip")
+    elif lower.endswith((".csv", ".txt")):
         df = pd.read_csv(full_path, nrows=max_rows, on_bad_lines="skip")
     elif lower.endswith(".parquet"):
         df = pd.read_parquet(full_path)
@@ -139,20 +203,8 @@ async def read_dataset_files(ref: str):
         raise HTTPException(status_code=400, detail="Reference to dataset is required")
 
     try:
-        # First try listing files via API without full download
-        api_inst = get_kaggle_api()
-        if api_inst is not None:
-            try:
-                files_list_obj = api_inst.dataset_list_files(ref)
-                if hasattr(files_list_obj, "files") and files_list_obj.files:
-                    files = [f.name for f in files_list_obj.files]
-                    return {"files": files}
-            except Exception:
-                pass
-
-        # Fallback to downloading and listing files directly
-        _, files = _download_and_list_files(ref)
-        return {"files": files}
+        _, files, file_details = _download_and_list_files(ref)
+        return {"files": files, "file_details": file_details}
     except HTTPException:
         raise
     except Exception as e:
@@ -165,16 +217,12 @@ async def read_dataset_preview(ref: str, file: str | None = None, lines: int = 1
         raise HTTPException(status_code=400, detail="Reference to dataset is required")
 
     try:
-        print('reading dataset')
-        dataset_dir, available_files = _download_and_list_files(ref)
+        dataset_dir, available_files, file_details = _download_and_list_files(ref)
         if not available_files:
             raise HTTPException(status_code=404, detail="No files found in dataset")
 
-        # Pick chosen file (prefer CSV if not specified)
-        chosen_file = file
-        if not chosen_file or chosen_file not in available_files:
-            csvs = [f for f in available_files if f.lower().endswith(".csv")]
-            chosen_file = csvs[0] if csvs else available_files[0]
+        # available_files is already sorted with smart priority (train.csv / data.csv / largest CSV first)
+        chosen_file = file if (file and file in available_files) else available_files[0]
 
         df = _load_dataframe(dataset_dir, chosen_file, max_rows=lines)
 
@@ -185,7 +233,9 @@ async def read_dataset_preview(ref: str, file: str | None = None, lines: int = 1
         return {
             "ref": ref,
             "file": chosen_file,
+            "selected_file": chosen_file,
             "files": available_files,
+            "file_details": file_details,
             "columns": columns,
             "preview": records,
         }
@@ -198,14 +248,11 @@ async def read_dataset_preview(ref: str, file: str | None = None, lines: int = 1
 @router.get("/datasets/{ref:path}")
 async def read_dataset(ref: str, file: str | None = None):
     try:
-        dataset_dir, available_files = _download_and_list_files(ref)
+        dataset_dir, available_files, file_details = _download_and_list_files(ref)
         if not available_files:
             raise HTTPException(status_code=404, detail="No files found in dataset")
 
-        chosen_file = file
-        if not chosen_file or chosen_file not in available_files:
-            csvs = [f for f in available_files if f.lower().endswith(".csv")]
-            chosen_file = csvs[0] if csvs else available_files[0]
+        chosen_file = file if (file and file in available_files) else available_files[0]
 
         df = _load_dataframe(dataset_dir, chosen_file)
 
@@ -217,6 +264,8 @@ async def read_dataset(ref: str, file: str | None = None):
             "dataset": {
                 "name": dataset_name,
                 "file": chosen_file,
+                "files": available_files,
+                "file_details": file_details,
                 "headers": headers,
                 "data": data_arrays,
             }
