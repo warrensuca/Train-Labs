@@ -455,6 +455,12 @@ body {
 }
 .cat-header-icon { font-size: 11px; }
 
+.palette-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 21px; /* 3/5 the height of an individual ~35px block */
+}
+
 .palette-block {
   cursor: pointer;
 }
@@ -1645,14 +1651,6 @@ body {
 .cm-correct { background: rgba(16,185,129,0.2); color: var(--success); }
 .cm-wrong   { background: rgba(239,68,68,0.2);  color: var(--error); }
 
-/* Celebrate confetti */
-.confetti-dot {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  animation: confetti-fall 1s ease-out forwards;
-}
 /* ── Small Visual Cue for Dataset Loading & Status ────────────────────────── */
 .mini-spinner {
   display: inline-block;

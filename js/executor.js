@@ -1341,7 +1341,15 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "train_model": {
-        const mdl = ctx.models[inp.model];
+        let modelName = inp.model;
+        let mdl = ctx.models[modelName];
+        if (!mdl) {
+          const keys = Object.keys(ctx.models);
+          if (keys.length > 0) {
+            modelName = keys[keys.length - 1];
+            mdl = ctx.models[modelName];
+          }
+        }
         if (!mdl) {
           V.log(`❌ Model "${inp.model}" not found. Create it first!`, "error");
           break;
@@ -1355,7 +1363,7 @@ NB.EXECUTOR = (() => {
         if (mdl.type === "kmeans") {
           const X = rows.map((r) => r.slice(0, -1).map(Number));
           V.log(
-            `🏋️ Clustering "${inp.model}" on ${X.length} examples (k=${mdl.k})...`,
+            `🏋️ Clustering "${modelName}" on ${X.length} examples (k=${mdl.k})...`,
             "info",
           );
           await sleep(300);
@@ -1521,7 +1529,14 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "show_clusters": {
-        const mdl = ctx.models[inp.model];
+        let modelName = inp.model;
+        let mdl = ctx.models[modelName];
+        if (!mdl || mdl.type !== "kmeans") {
+          const kmeansEntry = Object.entries(ctx.models).find(([, m]) => m.type === "kmeans");
+          if (kmeansEntry) {
+            [modelName, mdl] = kmeansEntry;
+          }
+        }
         if (!mdl || mdl.type !== "kmeans") {
           V.log(
             `❌ K-Means model "${inp.model}" not found. Create and train it first!`,
@@ -1542,7 +1557,7 @@ NB.EXECUTOR = (() => {
           +inp.y,
           ctx.dataset?.headers,
         );
-        V.log(`🗺️ Cluster plot shown for "${inp.model}"`, "info");
+        V.log(`🗺️ Cluster plot shown for "${modelName}"`, "info");
         break;
       }
       case "show_regression_line": {
@@ -2207,13 +2222,25 @@ NB.EXECUTOR = (() => {
         V.showBarChart(["A", "B", "C", "D"], [42, 68, 35, 91], inp.data);
         break;
       }
-      case "show_scatter":
-        V.showScatterPlot(ctx.dataset, +inp.x, +inp.y);
+      case "show_scatter": {
+        const kmeansModel = Object.values(ctx.models).find(
+          (m) => m.type === "kmeans" && m.clf?.labels?.length,
+        );
+        if (kmeansModel) {
+          const rows = kmeansModel.trainData || ctx.dataset?.data;
+          V.showClusterPlot(
+            rows,
+            kmeansModel.clf.labels,
+            kmeansModel.clf.centroids,
+            +inp.x,
+            +inp.y,
+            ctx.dataset?.headers,
+          );
+        } else {
+          V.showScatterPlot(ctx.dataset, +inp.x, +inp.y);
+        }
         break;
-      case "celebrate":
-        V.celebrate();
-        G.awardXP(10, "Celebration!");
-        break;
+      }
       case "show_result_card":
         if (ctx.lastPrediction != null) {
           V.showPredictionCard(

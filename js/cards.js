@@ -344,6 +344,7 @@ NB.CARDS = (() => {
     // Progress-driven flipping
     NB.EVENTS.on("mission_step", () => setTimeout(() => syncToMission({ animate: true }), 0));
     NB.EVENTS.on("mission_complete", () => setTimeout(() => syncToMission({ animate: false }), 0));
+    NB.EVENTS.on("mission_reset", () => setTimeout(() => syncToMission({ animate: false }), 0));
     // Adding a mission block brings its card forward
     NB.EVENTS.on("block_added", ({ defId }) => {
       if (NB.MODE?.isStudio() && visible) focusBlock(defId);

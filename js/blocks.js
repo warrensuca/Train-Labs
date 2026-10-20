@@ -980,16 +980,6 @@ NB.BLOCKS = [
     level: 2,
   },
   {
-    id: "celebrate",
-    category: "output",
-    shape: "stack",
-    label: ["🎉  celebrate!"],
-    tooltip:
-      "🥳 Triggers a celebration animation when your AI succeeds! Use after a high-accuracy result!",
-    xp: 5,
-    level: 1,
-  },
-  {
     id: "show_result_card",
     category: "output",
     shape: "stack",

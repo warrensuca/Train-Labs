@@ -9,7 +9,7 @@ window.NB = window.NB || {};
 NB.GAMIFICATION = (() => {
 
   // ── Constants ──────────────────────────────────────────────────────────────
-  const STORAGE_KEY = 'neuralblocks_save_v1';
+  const STORAGE_KEY = 'neuralblocks_save_v2';
   const XP_PER_LEVEL = [0, 100, 250, 500, 900, 1500, 2500, 4000, 6000, 9000, 13000];
 
   // ── Badge Definitions ──────────────────────────────────────────────────────
@@ -80,7 +80,7 @@ NB.GAMIFICATION = (() => {
         { desc: 'Normalize your data',                  blockId: 'normalize_data', done: false },
         { desc: 'Create a K-Means clusterer (k=3)',     blockId: 'create_kmeans',  done: false },
         { desc: 'Train your clusterer on the dataset',  blockId: 'train_model',    done: false },
-        { desc: 'Show the cluster visualization',       blockId: 'show_clusters',  done: false },
+        { desc: 'Plot your clusters with a scatter plot', blockId: 'show_scatter', altBlockIds: ['show_clusters'], done: false },
       ]
     },
     {
@@ -251,29 +251,59 @@ NB.GAMIFICATION = (() => {
   function onBlockUsed(blockId) {
     state.stats.blocks_used++;
 
-    MISSIONS.forEach(mission => {
-      if (state.completedMissions.includes(mission.id)) return;
+    // Only track progress for the currently active mission so future missions start fresh at 0%
+    const activeMission = MISSIONS.find(m => !state.completedMissions.includes(m.id));
+    if (activeMission) {
+      const progress = state.missionProgress[activeMission.id] || [];
 
-      const progress = state.missionProgress[mission.id] || [];
-
-      mission.steps.forEach((step, idx) => {
+      activeMission.steps.forEach((step, idx) => {
         if (progress.includes(idx)) return; // already done
-        if (step.blockId === blockId) {
+        const matches =
+          step.blockId === blockId ||
+          (Array.isArray(step.altBlockIds) && step.altBlockIds.includes(blockId));
+        if (matches) {
           progress.push(idx);
-          state.missionProgress[mission.id] = progress;
-          NB.EVENTS.emit('mission_step', { mission, stepIdx: idx });
+          state.missionProgress[activeMission.id] = progress;
+          NB.EVENTS.emit('mission_step', { mission: activeMission, stepIdx: idx });
 
           // Check if mission complete
-          if (progress.length >= mission.steps.length) {
-            state.completedMissions.push(mission.id);
-            awardXP(mission.xpReward, `Mission: ${mission.name}`);
-            NB.EVENTS.emit('mission_complete', mission);
+          if (progress.length >= activeMission.steps.length) {
+            state.completedMissions.push(activeMission.id);
+            // Ensure the next mission starts with clean 0% progress
+            const nextMission = MISSIONS.find(m => !state.completedMissions.includes(m.id));
+            if (nextMission) {
+              state.missionProgress[nextMission.id] = [];
+            }
+            awardXP(activeMission.xpReward, `Mission: ${activeMission.name}`);
+            NB.EVENTS.emit('mission_complete', activeMission);
           }
         }
       });
-    });
+    }
     checkBadges();
     save();
+  }
+
+  function resetMission(missionId) {
+    if (!missionId) {
+      const active = MISSIONS.find(m => !state.completedMissions.includes(m.id)) || MISSIONS[0];
+      missionId = active?.id;
+    }
+    if (!missionId) return;
+    state.missionProgress[missionId] = [];
+    state.completedMissions = state.completedMissions.filter(id => id !== missionId);
+    save();
+    NB.EVENTS.emit('mission_reset', { missionId });
+  }
+
+  function resetAllMissions() {
+    state.completedMissions = [];
+    state.missionProgress = {};
+    MISSIONS.forEach(m => {
+      state.missionProgress[m.id] = [];
+    });
+    save();
+    NB.EVENTS.emit('mission_reset', { all: true });
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
@@ -288,6 +318,8 @@ NB.GAMIFICATION = (() => {
     awardXP,
     trackStat,
     onBlockUsed,
+    resetMission,
+    resetAllMissions,
     checkBadges,
     getState: () => ({ ...state }),
     getLevel: () => state.level,

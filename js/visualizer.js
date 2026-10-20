@@ -9,7 +9,6 @@ window.NB = window.NB || {};
 NB.VISUALIZER = (() => {
 
   let activeChart = null;
-  let confettiInterval = null;
 
   // ── Console Output ─────────────────────────────────────────────────────────
   function log(msg, type = 'info') {
@@ -434,37 +433,6 @@ NB.VISUALIZER = (() => {
     showVisualization(html);
   }
 
-  // ── Celebrate Confetti ─────────────────────────────────────────────────────
-  function celebrate() {
-    clearStage();
-    const viz = document.getElementById('stage-visualization');
-    if (!viz) return;
-    viz.classList.remove('hidden');
-    viz.innerHTML = `<div class="celebrate-container">
-      <div class="celebrate-text">🎉 Amazing Work! 🎉</div>
-      <div class="celebrate-sub">Your AI is incredible!</div>
-      <div class="confetti-wrap" id="confetti-wrap"></div>
-    </div>`;
-    setCharacterEmotion('excited');
-
-    const wrap = document.getElementById('confetti-wrap');
-    if (!wrap) return;
-    const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#F97316', '#06B6D4'];
-    for (let i = 0; i < 40; i++) {
-      const dot = document.createElement('div');
-      dot.className = 'confetti-dot';
-      dot.style.cssText = `
-        left:${Math.random()*100}%;
-        background:${colors[Math.floor(Math.random()*colors.length)]};
-        animation-delay:${Math.random()*1.5}s;
-        animation-duration:${1.5 + Math.random()}s;
-        width:${6 + Math.random()*8}px;
-        height:${6 + Math.random()*8}px;
-        border-radius:${Math.random() > 0.5 ? '50%' : '2px'};`;
-      wrap.appendChild(dot);
-    }
-  }
-
   // ── Image Display (CORS-safe, data-URL based) ──────────────────────────────
   // Main function: renders any src (data-URL or remote) with error fallback
   function showImageFromDataURL(src, caption) {
@@ -846,7 +814,7 @@ NB.VISUALIZER = (() => {
     showDatasetPreview, showBarChart, showLineChart,
     showScatterPlot, showPredictionCard, showConfusionMatrix,
     showSentimentResult, showWordFrequency, showTokens,
-    showModelSummary, showRLGrid, celebrate,
+    showModelSummary, showRLGrid,
     // Vision display — CORS-safe
     showImage: showImageFromDataURL,  // keep old name working
     showImageFromDataURL,

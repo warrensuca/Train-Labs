@@ -127,8 +127,16 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // ── "All missions" inspector link ──────────────────────────────────────────
+  // ── "All missions" & "Reset mission" inspector links ──────────────────────
   document.getElementById('inspector-all-missions-btn')?.addEventListener('click', openMissionsModal);
+  document.getElementById('inspector-reset-mission-btn')?.addEventListener('click', () => {
+    const missions = NB.GAMIFICATION.getMissions();
+    const active = missions.find(m => !m.completed) || missions[missions.length - 1];
+    if (active) {
+      NB.GAMIFICATION.resetMission(active.id);
+      NB.VISUALIZER.log(`Mission "${active.name}" progress reset.`, 'info');
+    }
+  });
 
   // ── Modal Close Wiring ─────────────────────────────────────────────────────
   document.querySelectorAll('.modal-close').forEach(btn => {
@@ -159,7 +167,6 @@ window.addEventListener('DOMContentLoaded', () => {
     if (rewardText) rewardText.textContent = 'New capabilities unlocked.';
     toggleModal('levelup-modal', true);
     NB.VISUALIZER.log(`Level Up — you are now Level ${level}.`, 'success');
-    NB.VISUALIZER.celebrate();
   });
 
   NB.EVENTS.on('badge_earned', (badge) => {
@@ -186,7 +193,11 @@ window.addEventListener('DOMContentLoaded', () => {
     updateInspectorMission();
     renderNavMissions();
     NB.VISUALIZER.log(`Mission complete: "${mission.name}" +${mission.xpReward} XP`, 'success');
-    NB.VISUALIZER.celebrate();
+  });
+
+  NB.EVENTS.on('mission_reset', () => {
+    updateInspectorMission();
+    renderNavMissions();
   });
 
   // ── XP Float ──────────────────────────────────────────────────────────────
@@ -327,11 +338,12 @@ window.addEventListener('DOMContentLoaded', () => {
         <div class="mission-card-modal ${m.completed ? 'mission-done' : ''}">
           <div class="mission-header">
             <span class="mission-icon">${m.icon}</span>
-            <div class="mission-info">
+            <div class="mission-info" style="flex:1">
               <div class="mission-name">${m.name}${m.completed ? ' ✓' : ''}</div>
               <div class="mission-desc">${m.description}</div>
               <div class="mission-xp">+${m.xpReward} XP</div>
             </div>
+            ${done > 0 || m.completed ? `<button class="inspector-link-btn reset-single-mission-btn" data-mission-id="${m.id}" title="Reset progress for ${m.name}">Reset</button>` : ''}
           </div>
           <div class="mission-steps">
             ${m.steps.map(s => `
@@ -347,6 +359,17 @@ window.addEventListener('DOMContentLoaded', () => {
         </div>
       `;
     }).join('');
+
+    container.querySelectorAll('.reset-single-mission-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const mid = btn.dataset.missionId;
+        if (mid) {
+          NB.GAMIFICATION.resetMission(mid);
+          openMissionsModal();
+        }
+      });
+    });
 
     toggleModal('missions-modal', true);
   }
