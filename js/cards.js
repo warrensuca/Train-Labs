@@ -306,8 +306,7 @@ NB.CARDS = (() => {
 
   // ── Mission wiring ─────────────────────────────────────────────────────────
   function activeMission() {
-    const missions = NB.GAMIFICATION.getMissions();
-    return missions.find((m) => !m.completed) || null;
+    return NB.GAMIFICATION.getActiveMission();
   }
 
   function syncToMission({ animate = false } = {}) {
@@ -344,6 +343,7 @@ NB.CARDS = (() => {
     // Progress-driven flipping
     NB.EVENTS.on("mission_step", () => setTimeout(() => syncToMission({ animate: true }), 0));
     NB.EVENTS.on("mission_complete", () => setTimeout(() => syncToMission({ animate: false }), 0));
+    NB.EVENTS.on("mission_changed", () => setTimeout(() => syncToMission({ animate: false }), 0));
     // Adding a mission block brings its card forward
     NB.EVENTS.on("block_added", ({ defId }) => {
       if (NB.MODE?.isStudio() && visible) focusBlock(defId);

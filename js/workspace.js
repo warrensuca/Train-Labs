@@ -12,14 +12,20 @@ NB.WORKSPACE = (() => {
   let selectedCat = "data";
   let searchQuery = "";
   let scale = 1;
-  let canvasOffset = { x: 0, y: 0 };
-  let isDragging = false;
-  let dragBlock = null; // { instance, startX, startY, offsetX, offsetY, isNew }
-  let snapTarget = null; // block instance to snap to
+  let pan = { x: 0, y: 0 }; // canvas scroll offset in screen pixels
   let blockCount = 0;
   let activeDatasetBlockId = null; // tracks which block is actively picking a dataset
 
-  const SNAP_DIST = 36;
+  // Pointer interaction state. Only one of these is active at a time.
+  let pending = null; // pointer is down but has not moved far enough to drag
+  let drag = null; // a block group is being dragged
+  let panning = null; // empty canvas is being dragged
+
+  const DRAG_THRESHOLD = 4; // px of movement before a press becomes a drag
+  const SNAP_DIST = 44; // canvas px between connection points to snap
+  const STACK_GAP = 2; // vertical gap between stacked blocks
+  const C_INDENT = 16; // width of a C-block's left arm
+  const C_MIN_MOUTH = 24; // height of an empty C-block mouth
 
   // ── ID Generation ─────────────────────────────────────────────────────────
   function genId() {
@@ -27,6 +33,10 @@ NB.WORKSPACE = (() => {
   }
 
   // ── Block Instance ─────────────────────────────────────────────────────────
+  // Each instance links to its neighbours by id:
+  //   parentId + slot  the block above it ("next") or the C-block holding it ("body")
+  //   childId          the block directly below it
+  //   bodyId           the first block inside its mouth (C-blocks only)
   function createInstance(defId, x, y) {
     const def = NB.getBlockDef(defId);
     if (!def) return null;
@@ -49,55 +59,114 @@ NB.WORKSPACE = (() => {
       x,
       y,
       parentId: null,
+      slot: null,
       childId: null,
-      body: null,
+      bodyId: null,
+      body: null, // filled in by getStacks() for the executor
     };
+  }
+
+  function byId(id) {
+    return id ? blocks.find((b) => b.id === id) || null : null;
+  }
+
+  function elOf(instance) {
+    return instance
+      ? document.querySelector(`.workspace-block[data-block-id="${instance.id}"]`)
+      : null;
+  }
+
+  function shapeOf(instance) {
+    return NB.getBlockDef(instance.defId)?.shape || "stack";
+  }
+
+  // Hats start a script, so nothing can sit above them.
+  function canHavePrev(instance) {
+    return shapeOf(instance) !== "hat";
+  }
+
+  // Caps end a script and reporters are values, so nothing can sit below them.
+  function canHaveNext(instance) {
+    const shape = shapeOf(instance);
+    return shape !== "cap" && shape !== "reporter";
   }
 
   // ── Stack Navigation ───────────────────────────────────────────────────────
   function getRoot(instance) {
     let cur = instance;
-    while (cur.parentId) cur = blocks.find((b) => b.id === cur.parentId) || cur;
+    const seen = new Set();
+    while (cur.parentId && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      const up = byId(cur.parentId);
+      if (!up) break;
+      cur = up;
+    }
     return cur;
   }
 
-  function getStack(root) {
+  // The blocks from `top` down to the end of its stack (not entering mouths).
+  function getStack(top) {
     const stack = [];
-    let cur = root;
-    while (cur) {
+    const seen = new Set();
+    let cur = top;
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
       stack.push(cur);
-      cur = cur.childId ? blocks.find((b) => b.id === cur.childId) : null;
+      cur = byId(cur.childId);
     }
     return stack;
   }
 
+  function lastInStack(top) {
+    const stack = getStack(top);
+    return stack[stack.length - 1];
+  }
+
+  // Everything that moves when `top` is dragged: its stack plus all mouths.
+  function collectGroup(top, out = []) {
+    getStack(top).forEach((b) => {
+      out.push(b);
+      if (b.bodyId) {
+        const first = byId(b.bodyId);
+        if (first && !out.includes(first)) collectGroup(first, out);
+      }
+    });
+    return out;
+  }
+
+  function setLink(parent, slot, child) {
+    if (slot === "body") parent.bodyId = child ? child.id : null;
+    else parent.childId = child ? child.id : null;
+    if (child) {
+      child.parentId = parent.id;
+      child.slot = slot;
+    }
+  }
+
+  // Cut `instance` (and everything below it) away from whatever it hangs off.
   function detachBlock(instance) {
-    if (instance.parentId) {
-      const parent = blocks.find((b) => b.id === instance.parentId);
-      if (parent) parent.childId = null;
-      instance.parentId = null;
+    const parent = byId(instance.parentId);
+    if (parent) {
+      if (instance.slot === "body" && parent.bodyId === instance.id) parent.bodyId = null;
+      if (instance.slot !== "body" && parent.childId === instance.id) parent.childId = null;
     }
-  }
-
-  function attachBlock(child, parent) {
-    // Detach any existing child of parent
-    if (parent.childId) {
-      const existingChild = blocks.find((b) => b.id === parent.childId);
-      if (existingChild) existingChild.parentId = null;
-    }
-    parent.childId = child.id;
-    child.parentId = parent.id;
-  }
-
-  function getBlockHeight(instance) {
-    const el = document.querySelector(`[data-block-id="${instance.id}"]`);
-    return el ? el.offsetHeight : 46;
+    instance.parentId = null;
+    instance.slot = null;
   }
 
   // ── Serialize for Executor ────────────────────────────────────────────────
+  function toExecStack(top) {
+    return getStack(top).map((b) => {
+      b.body = b.bodyId && byId(b.bodyId) ? toExecStack(byId(b.bodyId)) : null;
+      return b;
+    });
+  }
+
   function getStacks() {
     const roots = blocks.filter((b) => !b.parentId);
-    return roots.map((root) => getStack(root));
+    // Run top-to-bottom, then left-to-right, like reading the canvas
+    roots.sort((a, b) => a.y - b.y || a.x - b.x);
+    return roots.map((root) => toExecStack(root));
   }
 
   // ── Palette Rendering ─────────────────────────────────────────────────────
@@ -113,6 +182,7 @@ NB.WORKSPACE = (() => {
       (cat) => `
       <button class="cat-tab ${cat.id === selectedCat ? "active" : ""}" data-cat="${cat.id}"
         style="--cat-color:${cat.color};" title="${cat.desc}">
+        <span class="cat-tab-dot"></span>
         <span class="cat-tab-name">${cat.name}</span>
       </button>
     `,
@@ -159,14 +229,18 @@ NB.WORKSPACE = (() => {
       </div>
     `;
 
-    // Attach click handlers
-    container.querySelectorAll(".palette-block").forEach((el) => {
-      el.addEventListener("click", () =>
-        addBlockToWorkspace(el.dataset.blockId),
-      );
+    attachPaletteHandlers(container);
+  }
 
-      
-      
+  // Palette entries: click to add, or drag straight onto the canvas.
+  function attachPaletteHandlers(container) {
+    // The list is being rebuilt, so the block under any open tooltip is gone
+    hideTooltip();
+    container.querySelectorAll(".palette-block").forEach((el) => {
+      el.addEventListener("pointerdown", (e) => {
+        hideTooltip();
+        onPalettePointerDown(e, el.dataset.blockId);
+      });
     });
   }
 
@@ -296,6 +370,8 @@ NB.WORKSPACE = (() => {
     } else if (cue) {
       cue.remove();
     }
+    // The cue changes the block's size, which can move the blocks below it
+    layoutAll();
   }
 
   // ── Workspace Block Rendering ─────────────────────────────────────────────
@@ -321,9 +397,9 @@ NB.WORKSPACE = (() => {
     el.innerHTML = `
       <div class="block-inner ${shapeClass}">
         ${renderLabelHtml(def.label, instance.inputs, false)}
-        <button class="block-delete-btn" title="Delete block" data-block-id="${instance.id}">×</button>
+        <button class="block-delete-btn" title="Delete block">×</button>
       </div>
-      ${def.shape === "c-block" ? '<div class="block-mouth"><div class="block-mouth-inner"></div></div>' : ""}
+      ${def.shape === "c-block" ? '<div class="block-mouth"></div><div class="block-foot"></div>' : ""}
       <div class="block-connector-bottom"></div>
     `;
 
@@ -338,9 +414,16 @@ NB.WORKSPACE = (() => {
       inp.addEventListener("change", () => {
         instance.inputs[inp.dataset.input] = inp.value;
         updateBlockCount();
+        layoutAll();
+        scheduleAutosave();
       });
       inp.addEventListener("input", () => {
         instance.inputs[inp.dataset.input] = inp.value;
+        if (inp.classList.contains("block-num-input")) {
+          inp.style.width = `${Math.max(40, String(inp.value).length * 10 + 24)}px`;
+        }
+        layoutAll();
+        scheduleAutosave();
       });
     });
 
@@ -357,238 +440,618 @@ NB.WORKSPACE = (() => {
           }
         });
       }
-      updateBlockDatasetMiniCue(instance);
     }
 
-    // Delete button
+    // Delete button removes just this block; the blocks below close the gap
     el.querySelector(".block-delete-btn")?.addEventListener("click", (e) => {
       e.stopPropagation();
       deleteBlock(instance.id);
     });
 
+    el.addEventListener("pointerdown", (e) => onBlockPointerDown(e, instance));
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openContextMenu(e.clientX, e.clientY, instance);
+    });
+
     return el;
   }
 
-  function positionStack(root) {
-    let cur = root;
-    let y = root.y;
-    while (cur) {
-      const el = document.querySelector(`[data-block-id="${cur.id}"]`);
-      if (el) {
-        el.style.left = `${root.x}px`;
-        el.style.top = `${y}px`;
-        cur.x = root.x;
-        cur.y = y;
-        y += el.offsetHeight + 2; // 2px seamless gap
+  // ── Layout ─────────────────────────────────────────────────────────────────
+  // Positions every block of the stack starting at `top`, growing C-block
+  // mouths to fit what is inside them. Returns the stack's total height.
+  function layoutStack(top, x, y) {
+    let curY = y;
+    const stack = getStack(top);
+    stack.forEach((b, i) => {
+      const el = elOf(b);
+      b.x = x;
+      b.y = curY;
+      if (!el) return;
+      el.style.left = `${x}px`;
+      el.style.top = `${curY}px`;
+
+      const inner = el.querySelector(".block-inner");
+      const headerH = inner ? inner.offsetHeight : 34;
+      b._headerH = headerH;
+
+      if (shapeOf(b) === "c-block") {
+        const first = byId(b.bodyId);
+        const bodyH = first ? layoutStack(first, x + C_INDENT, curY + headerH) : 0;
+        el.style.setProperty("--mouth-h", `${Math.max(C_MIN_MOUTH, bodyH)}px`);
       }
-      cur = cur.childId ? blocks.find((b) => b.id === cur.childId) : null;
-    }
+
+      const h = el.offsetHeight;
+      b._h = h;
+      curY += h + (i < stack.length - 1 ? STACK_GAP : 0);
+    });
+    return curY - y;
+  }
+
+  function layoutAll() {
+    blocks.filter((b) => !b.parentId).forEach((root) => layoutStack(root, root.x, root.y));
+  }
+
+  // Raise a group's elements above everything else on the canvas.
+  function bringToFront(group) {
+    const canvas = document.getElementById("workspace-inner");
+    if (!canvas) return;
+    group.forEach((b) => {
+      const el = elOf(b);
+      if (el) canvas.appendChild(el);
+    });
+  }
+
+  function setHintVisible(show) {
+    const hint = document.querySelector("#workspace-inner .workspace-hint");
+    if (hint) hint.style.display = show ? "" : "none";
+  }
+
+  // Creates an instance plus its element. No events, no XP.
+  function spawnInstance(defId, x, y) {
+    const canvas = document.getElementById("workspace-inner");
+    if (!canvas) return null;
+    const instance = createInstance(defId, x, y);
+    if (!instance) return null;
+    const el = renderWorkspaceBlock(instance);
+    if (!el) return null;
+    blocks.push(instance);
+    canvas.appendChild(el);
+    if (instance.defId === "load_dataset") updateBlockDatasetMiniCue(instance);
+    setHintVisible(false);
+    return instance;
+  }
+
+  function announceAdded(instance) {
+    blockCount++;
+    updateBlockCount();
+    NB.GAMIFICATION?.awardXP(1, "Added block");
+    if (NB.EVENTS) NB.EVENTS.emit("block_added", { defId: instance.defId, instance });
+    scheduleAutosave();
   }
 
   function addBlockToWorkspace(defId, x, y) {
-    const canvas = document.getElementById("workspace-inner");
-    if (!canvas) return;
-
-    // Remove hint
-    const hint = canvas.querySelector(".workspace-hint");
-    if (hint) hint.style.display = "none";
-
-    const spawnX = x ?? 80 + (blockCount % 4) * 30;
+    // Default spawn point is inside whatever part of the canvas is in view
+    const view = visibleCanvasOrigin();
+    const spawnX = x ?? view.x + 80 + (blockCount % 4) * 30;
     const spawnY =
-      y ?? 80 + Math.floor(blocks.filter((b) => !b.parentId).length / 1) * 60;
+      y ?? view.y + 80 + (blocks.filter((b) => !b.parentId).length % 6) * 60;
 
-    const instance = createInstance(defId, spawnX, spawnY);
+    const instance = spawnInstance(defId, spawnX, spawnY);
     if (!instance) return;
-    blocks.push(instance);
-
-    const el = renderWorkspaceBlock(instance);
-    if (!el) return;
-    canvas.appendChild(el);
-    blockCount++;
-    updateBlockCount();
+    layoutStack(instance, instance.x, instance.y);
 
     // Animate in
+    const el = elOf(instance);
     el.style.opacity = "0";
     el.style.transform = "scale(0.8)";
     requestAnimationFrame(() => {
       el.style.transition = "opacity 0.2s, transform 0.2s";
       el.style.opacity = "1";
       el.style.transform = "scale(1)";
-      setTimeout(() => (el.style.transition = ""), 200);
+      setTimeout(() => {
+        el.style.transition = "";
+        el.style.transform = "";
+      }, 200);
     });
 
-    attachDragHandlers(el, instance);
-    NB.GAMIFICATION.awardXP(1, "Added block");
-    if (NB.EVENTS) NB.EVENTS.emit("block_added", { defId: instance.defId, instance });
+    announceAdded(instance);
     return instance;
   }
 
+  // ── Coordinates ───────────────────────────────────────────────────────────
+  function canvasEl() {
+    return document.getElementById("workspace-canvas");
+  }
+
+  function clientToCanvas(clientX, clientY) {
+    const rect = canvasEl().getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - pan.x) / scale,
+      y: (clientY - rect.top - pan.y) / scale,
+    };
+  }
+
+  function visibleCanvasOrigin() {
+    return { x: -pan.x / scale, y: -pan.y / scale };
+  }
+
+  function pointInRect(x, y, rect) {
+    return rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  }
+
+  function overElement(e, id) {
+    const el = document.getElementById(id);
+    return el ? pointInRect(e.clientX, e.clientY, el.getBoundingClientRect()) : false;
+  }
+
+  function applyTransform() {
+    const inner = document.getElementById("workspace-inner");
+    if (!inner) return;
+    inner.style.transformOrigin = "0 0";
+    inner.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${scale})`;
+    const canvas = canvasEl();
+    if (canvas) {
+      canvas.style.backgroundPosition = `${pan.x}px ${pan.y}px`;
+      canvas.style.backgroundSize = `${20 * scale}px ${20 * scale}px`;
+    }
+  }
+
   // ── Drag and Drop ─────────────────────────────────────────────────────────
-  function attachDragHandlers(el, instance) {
-    el.addEventListener("mousedown", (e) => {
-      if (e.target.closest("input, select, button")) return;
-      e.preventDefault();
+  // A press only becomes a drag after the pointer moves a few pixels, so
+  // clicking a block or a palette entry never yanks anything out of place.
+  function isInteractiveTarget(target) {
+    return !!target.closest("input, select, button, textarea, .dataset-mini-cue");
+  }
 
-      const canvas = document.getElementById("workspace-inner");
-      const canvasRect = canvas.getBoundingClientRect();
+  function onBlockPointerDown(e, instance) {
+    if (e.button !== 0 || drag || isInteractiveTarget(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeContextMenu();
+    pending = {
+      kind: "block",
+      instance,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+    };
+  }
 
-      // Detach from parent stack
+  function onPalettePointerDown(e, defId) {
+    if (e.button !== 0 || drag) return;
+    e.preventDefault();
+    closeContextMenu();
+    pending = {
+      kind: "palette",
+      defId,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+    };
+  }
+
+  function onCanvasPointerDown(e) {
+    if (e.button !== 0 || drag) return;
+    if (e.target.closest(".workspace-block, #workspace-trash, #canvas-zoom")) return;
+    closeContextMenu();
+    panning = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      panX: pan.x,
+      panY: pan.y,
+    };
+    canvasEl()?.classList.add("panning");
+  }
+
+  function startDrag(e) {
+    const p = pending;
+    pending = null;
+    hideTooltip();
+
+    let instance;
+    let origin = null;
+    if (p.kind === "palette") {
+      const at = clientToCanvas(e.clientX, e.clientY);
+      instance = spawnInstance(p.defId, at.x, at.y);
+      if (!instance) return;
+      layoutStack(instance, instance.x, instance.y);
+      // Grab the new block a little in from its top-left corner
+      p.offsetX = 18;
+      p.offsetY = 14;
+    } else {
+      instance = p.instance;
+      if (!byId(instance.id)) return;
+      origin = {
+        parentId: instance.parentId,
+        slot: instance.slot,
+        x: instance.x,
+        y: instance.y,
+      };
+      const at = clientToCanvas(p.startX, p.startY);
+      p.offsetX = at.x - instance.x;
+      p.offsetY = at.y - instance.y;
+      // Scratch rule: dragging a block takes everything below it along
       detachBlock(instance);
-      // Re-render parent connections
-      updateStackVisuals();
+      layoutAll();
+    }
 
-      // Get current el position
-      const elRect = el.getBoundingClientRect();
-      const offsetX = e.clientX - elRect.left;
-      const offsetY = e.clientY - elRect.top;
-
-      dragBlock = { instance, offsetX, offsetY };
-      isDragging = true;
-      el.classList.add("dragging");
-      el.style.zIndex = "1000";
-
-      // Move all children with it
-      const stack = getStack(instance);
-      stack.forEach((b) => {
-        const bEl = document.querySelector(`[data-block-id="${b.id}"]`);
-        if (bEl) {
-          bEl.classList.add("dragging");
-          bEl.style.zIndex = "1000";
-        }
-      });
+    const group = collectGroup(instance);
+    const layer = makeDragLayer();
+    group.forEach((b) => {
+      const el = elOf(b);
+      if (el) {
+        el.classList.add("dragging");
+        layer.appendChild(el);
+      }
     });
+
+    drag = {
+      instance,
+      group,
+      isNew: p.kind === "palette",
+      origin,
+      offsetX: p.offsetX,
+      offsetY: p.offsetY,
+      pointerId: p.pointerId,
+      layer,
+      target: null,
+    };
+    document.body.classList.add("block-dragging");
+    moveDrag(e);
   }
 
-  function onMouseMove(e) {
-    if (!isDragging || !dragBlock) return;
-
-    const canvas = document.getElementById("workspace-inner");
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-
-    const x = (e.clientX - rect.left - dragBlock.offsetX) / scale;
-    const y = (e.clientY - rect.top - dragBlock.offsetY) / scale;
-
-    dragBlock.instance.x = x;
-    dragBlock.instance.y = y;
-
-    // Position the whole stack being dragged
-    const stack = getStack(dragBlock.instance);
-    let stackY = y;
-    stack.forEach((b) => {
-      const bEl = document.querySelector(`[data-block-id="${b.id}"]`);
-      if (bEl) {
-        bEl.style.left = `${x}px`;
-        bEl.style.top = `${stackY}px`;
-        b.x = x;
-        b.y = stackY;
-        stackY += bEl.offsetHeight + 2;
-      }
-    });
-
-    // Snap detection
-    const prevSnap = snapTarget;
-    snapTarget = null;
-
-    const def = NB.getBlockDef(dragBlock.instance.defId);
-    if (def.shape !== "hat") {
-      // don't snap hat blocks
-      for (const b of blocks) {
-        if (stack.includes(b)) continue;
-        const bEl = document.querySelector(`[data-block-id="${b.id}"]`);
-        if (!bEl) continue;
-
-        const bDef = NB.getBlockDef(b.defId);
-        if (bDef.shape === "cap" || bDef.shape === "reporter") continue;
-        if (b.childId) continue; // already has child
-
-        const bBottom = b.y + bEl.offsetHeight;
-        const dist = Math.hypot(x - b.x, y - bBottom);
-
-        if (dist < SNAP_DIST) {
-          snapTarget = b;
-          break;
-        }
-      }
+  // Dragged blocks live in a fixed layer above the whole page so they stay
+  // visible over the palette. The layer copies the canvas pan and zoom, so
+  // block coordinates mean the same thing in both places.
+  function makeDragLayer() {
+    let layer = document.getElementById("block-drag-layer");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.id = "block-drag-layer";
+      document.body.appendChild(layer);
     }
-
-    // Update snap visual
-    if (snapTarget !== prevSnap) {
-      if (prevSnap) {
-        const pEl = document.querySelector(`[data-block-id="${prevSnap.id}"]`);
-        if (pEl) pEl.classList.remove("snap-highlight");
-      }
-      if (snapTarget) {
-        const sEl = document.querySelector(
-          `[data-block-id="${snapTarget.id}"]`,
-        );
-        if (sEl) sEl.classList.add("snap-highlight");
-      }
-    }
+    const rect = canvasEl().getBoundingClientRect();
+    layer.style.left = `${rect.left + pan.x}px`;
+    layer.style.top = `${rect.top + pan.y}px`;
+    layer.style.transform = `scale(${scale})`;
+    return layer;
   }
 
-  function onMouseUp(e) {
-    if (!isDragging || !dragBlock) return;
-    isDragging = false;
+  function moveDrag(e) {
+    const at = clientToCanvas(e.clientX, e.clientY);
+    const x = at.x - drag.offsetX;
+    const y = at.y - drag.offsetY;
+    drag.height = layoutStack(drag.instance, x, y);
 
-    const instance = dragBlock.instance;
-    const canvas = document.getElementById("workspace-inner");
-    const rect = canvas?.getBoundingClientRect();
+    const overPalette = overElement(e, "block-palette");
+    const overTrash = overElement(e, "workspace-trash");
+    document.body.classList.toggle("block-drag-delete", overPalette || overTrash);
+    document.getElementById("workspace-trash")?.classList.toggle("open", overTrash);
+    drag.target = overPalette || overTrash ? null : findSnapTarget();
+    showDropIndicator(drag.target);
+  }
 
-    // Remove dragging styles
-    const stack = getStack(instance);
-    stack.forEach((b) => {
-      const bEl = document.querySelector(`[data-block-id="${b.id}"]`);
-      if (bEl) {
-        bEl.classList.remove("dragging");
-        bEl.style.zIndex = "";
+  // Finds the closest place the dragged stack could connect to.
+  //   next  - under a block (inserting if that block already has one below)
+  //   body  - at the top of a C-block's mouth
+  //   above - on top of a free-standing stack
+  function findSnapTarget() {
+    const top = drag.instance;
+    const bottom = lastInStack(top);
+    const topOk = canHavePrev(top);
+    const bottomOk = canHaveNext(bottom);
+    let best = null;
+    let bestDist = SNAP_DIST;
+
+    const consider = (dist, candidate) => {
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = candidate;
+      }
+    };
+
+    blocks.forEach((b) => {
+      if (drag.group.includes(b)) return;
+
+      if (topOk && canHaveNext(b) && (!b.childId || bottomOk)) {
+        const px = b.x;
+        const py = b.y + (b._h ?? 34) + STACK_GAP;
+        consider(Math.hypot(top.x - px, top.y - py), { kind: "next", block: b, x: px, y: py });
+      }
+
+      if (topOk && shapeOf(b) === "c-block" && (!b.bodyId || bottomOk)) {
+        const px = b.x + C_INDENT;
+        const py = b.y + (b._headerH ?? 34);
+        consider(Math.hypot(top.x - px, top.y - py), { kind: "body", block: b, x: px, y: py });
+      }
+
+      if (bottomOk && !b.parentId && canHavePrev(b)) {
+        const dist = Math.hypot(top.x - b.x, top.y + drag.height + STACK_GAP - b.y);
+        consider(dist, { kind: "above", block: b, x: b.x, y: b.y - STACK_GAP });
       }
     });
+    return best;
+  }
 
-    // Clear snap highlight
-    if (snapTarget) {
-      const sEl = document.querySelector(`[data-block-id="${snapTarget.id}"]`);
-      if (sEl) sEl.classList.remove("snap-highlight");
-    }
-
-    // Snap to target?
-    if (snapTarget) {
-      attachBlock(instance, snapTarget);
-      positionStack(getRoot(snapTarget));
-      snapTarget = null;
-    }
-
-    // Drop onto trash?
-    const trashBtn = document.getElementById("clear-workspace-btn");
-    if (trashBtn) {
-      const trashRect = trashBtn.getBoundingClientRect();
-      if (
-        e.clientX >= trashRect.left &&
-        e.clientX <= trashRect.right &&
-        e.clientY >= trashRect.top &&
-        e.clientY <= trashRect.bottom
-      ) {
-        deleteBlock(instance.id);
-        dragBlock = null;
-        return;
-      }
-    }
-
-    // Drop outside canvas?
-    if (
-      rect &&
-      (e.clientX < rect.left ||
-        e.clientX > rect.right ||
-        e.clientY < rect.top ||
-        e.clientY > rect.bottom)
-    ) {
-      deleteBlock(instance.id);
-      dragBlock = null;
+  function showDropIndicator(target) {
+    const canvas = document.getElementById("workspace-inner");
+    let ind = document.getElementById("block-drop-indicator");
+    if (!target) {
+      if (ind) ind.style.display = "none";
       return;
     }
+    if (!ind) {
+      ind = document.createElement("div");
+      ind.id = "block-drop-indicator";
+      canvas.appendChild(ind);
+    }
+    const color = NB.getCategoryDef(NB.getBlockDef(drag.instance.defId)?.category)?.color;
+    ind.style.display = "block";
+    ind.style.left = `${target.x}px`;
+    ind.style.top = `${target.y - 2}px`;
+    ind.style.width = `${Math.max(80, elOf(drag.instance)?.offsetWidth || 120)}px`;
+    ind.style.background = color || "var(--accent)";
+  }
 
-    updateStackVisuals();
-    dragBlock = null;
+  function connect(d, target) {
+    const top = d.instance;
+    const bottom = lastInStack(top);
+    const b = target.block;
+    if (target.kind === "next" || target.kind === "body") {
+      const displaced = byId(target.kind === "body" ? b.bodyId : b.childId);
+      setLink(b, target.kind, top);
+      if (displaced) setLink(bottom, "next", displaced);
+    } else if (target.kind === "above") {
+      top.x = b.x;
+      top.y = b.y - d.height - STACK_GAP;
+      setLink(bottom, "next", b);
+    }
+  }
+
+  function endDrag(e, cancelled) {
+    const d = drag;
+    drag = null;
+    document.body.classList.remove("block-dragging", "block-drag-delete");
+    document.getElementById("workspace-trash")?.classList.remove("open");
+    showDropIndicator(null);
+
+    const canvas = document.getElementById("workspace-inner");
+    d.group.forEach((b) => {
+      const el = elOf(b);
+      if (el) {
+        el.classList.remove("dragging");
+        canvas.appendChild(el);
+      }
+    });
+
+    const overPalette = !cancelled && e && overElement(e, "block-palette");
+    const overTrash = !cancelled && e && overElement(e, "workspace-trash");
+    const overCanvas = !cancelled && e && overElement(e, "workspace-canvas");
+
+    if (overPalette || overTrash) {
+      deleteGroup(d.instance);
+    } else if (cancelled || !overCanvas) {
+      if (d.isNew) {
+        deleteGroup(d.instance);
+      } else {
+        // Put it back where it came from
+        const parent = byId(d.origin.parentId);
+        d.instance.x = d.origin.x;
+        d.instance.y = d.origin.y;
+        if (parent) {
+          const displaced = byId(d.origin.slot === "body" ? parent.bodyId : parent.childId);
+          setLink(parent, d.origin.slot, d.instance);
+          if (displaced) setLink(lastInStack(d.instance), "next", displaced);
+        }
+      }
+    } else if (d.target && byId(d.target.block.id)) {
+      connect(d, d.target);
+      if (d.isNew) announceAdded(d.instance);
+    } else if (d.isNew) {
+      announceAdded(d.instance);
+    }
+
+    layoutAll();
+    updateBlockCount();
+    if (blocks.length === 0) setHintVisible(true);
+    if (!d.isNew || byId(d.instance.id)) scheduleAutosave();
+  }
+
+  function onPointerMove(e) {
+    if (pending && e.pointerId === pending.pointerId) {
+      const moved = Math.hypot(e.clientX - pending.startX, e.clientY - pending.startY);
+      if (moved >= DRAG_THRESHOLD) startDrag(e);
+      return;
+    }
+    if (drag && e.pointerId === drag.pointerId) {
+      e.preventDefault();
+      moveDrag(e);
+      return;
+    }
+    if (panning && e.pointerId === panning.pointerId) {
+      pan.x = panning.panX + (e.clientX - panning.startX);
+      pan.y = panning.panY + (e.clientY - panning.startY);
+      applyTransform();
+    }
+  }
+
+  function onPointerUp(e) {
+    if (pending && e.pointerId === pending.pointerId) {
+      // A click without a drag: palette entries add their block
+      const p = pending;
+      pending = null;
+      if (p.kind === "palette" && e.type === "pointerup") addBlockToWorkspace(p.defId);
+      return;
+    }
+    if (drag && e.pointerId === drag.pointerId) {
+      endDrag(e, e.type === "pointercancel");
+      return;
+    }
+    if (panning && e.pointerId === panning.pointerId) {
+      panning = null;
+      canvasEl()?.classList.remove("panning");
+    }
+  }
+
+  function cancelAllPointers() {
+    pending = null;
+    if (drag) endDrag(null, true);
+    if (panning) {
+      panning = null;
+      canvasEl()?.classList.remove("panning");
+    }
+  }
+
+  // ── Canvas pan and zoom ───────────────────────────────────────────────────
+  // Wheel anywhere over the workspace panel (canvas, toolbar, explanation
+  // card). Pinch or Ctrl/⌘+wheel zooms the canvas, never the browser page.
+  // A plain wheel pans the canvas, except over the card, which scrolls itself.
+  function onWorkspaceWheel(e) {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      if (drag) return;
+      const rect = canvasEl().getBoundingClientRect();
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, scale * Math.exp(-e.deltaY * 0.01));
+      return;
+    }
+    if (drag || !e.target.closest("#workspace-canvas")) return;
+    e.preventDefault();
+    pan.x -= e.deltaX;
+    pan.y -= e.deltaY;
+    applyTransform();
+  }
+
+  // Safari sends pinches as gesture events rather than ctrl+wheel.
+  let gestureStartScale = 1;
+  function onGestureStart(e) {
+    e.preventDefault();
+    gestureStartScale = scale;
+  }
+  function onGestureChange(e) {
+    e.preventDefault();
+    if (drag) return;
+    const rect = canvasEl().getBoundingClientRect();
+    zoomAt(e.clientX - rect.left, e.clientY - rect.top, gestureStartScale * e.scale);
+  }
+
+  // Ctrl/⌘ with + − 0 zooms the canvas while the pointer is over the workspace.
+  let pointerOverWorkspace = false;
+  function onZoomKey(e) {
+    if (!pointerOverWorkspace || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (document.body.classList.contains("view-dashboard")) return;
+    if (e.key === "=" || e.key === "+") setZoom(0.1);
+    else if (e.key === "-" || e.key === "_") setZoom(-0.1);
+    else if (e.key === "0") resetView();
+    else return;
+    e.preventDefault();
+  }
+
+  // Zoom so the canvas point under (sx, sy) stays put on screen.
+  function zoomAt(sx, sy, newScale) {
+    const next = Math.max(0.4, Math.min(2, newScale));
+    const cx = (sx - pan.x) / scale;
+    const cy = (sy - pan.y) / scale;
+    scale = next;
+    pan.x = sx - cx * scale;
+    pan.y = sy - cy * scale;
+    applyTransform();
+  }
+
+  // ── Context menu ──────────────────────────────────────────────────────────
+  function closeContextMenu() {
+    document.getElementById("block-context-menu")?.remove();
+  }
+
+  function openContextMenu(clientX, clientY, instance) {
+    closeContextMenu();
+    const items = instance
+      ? [
+          ["Duplicate", () => duplicateGroup(instance)],
+          ["Delete block", () => deleteBlock(instance.id)],
+        ]
+      : [
+          ["Clean up blocks", cleanUp],
+          ["Reset zoom", resetView],
+        ];
+    const below = instance ? collectGroup(instance).length - 1 : 0;
+    if (instance && below > 0) {
+      items.push([`Delete this and ${below} below`, () => deleteGroup(instance)]);
+    }
+
+    const menu = document.createElement("div");
+    menu.id = "block-context-menu";
+    items.forEach(([label, fn]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      btn.addEventListener("click", () => {
+        closeContextMenu();
+        fn();
+      });
+      menu.appendChild(btn);
+    });
+    document.body.appendChild(menu);
+    const w = menu.offsetWidth;
+    const h = menu.offsetHeight;
+    menu.style.left = `${Math.min(clientX, window.innerWidth - w - 8)}px`;
+    menu.style.top = `${Math.min(clientY, window.innerHeight - h - 8)}px`;
+  }
+
+  // Copies `top` and everything below it, keeping inputs and nesting.
+  function duplicateGroup(top) {
+    const map = new Map();
+    const copyStack = (first, x, y) => {
+      let prevCopy = null;
+      let firstCopy = null;
+      getStack(first).forEach((b) => {
+        const copy = spawnInstance(b.defId, x, y);
+        if (!copy) return;
+        copy.inputs = { ...b.inputs };
+        const el = elOf(copy);
+        el.replaceWith(renderWorkspaceBlock(copy));
+        if (copy.defId === "load_dataset") updateBlockDatasetMiniCue(copy);
+        map.set(b.id, copy);
+        if (prevCopy) setLink(prevCopy, "next", copy);
+        else firstCopy = copy;
+        if (b.bodyId) {
+          const inner = copyStack(byId(b.bodyId), x, y);
+          if (inner) setLink(copy, "body", inner);
+        }
+        prevCopy = copy;
+      });
+      return firstCopy;
+    };
+    const copy = copyStack(top, top.x + 24, top.y + 24);
+    if (!copy) return;
+    layoutAll();
+    bringToFront(collectGroup(copy));
+    blockCount += map.size;
+    updateBlockCount();
+    scheduleAutosave();
+  }
+
+  // Lines every free-standing stack up in a column, top to bottom.
+  function cleanUp() {
+    const view = visibleCanvasOrigin();
+    let y = view.y + 40;
+    blocks
+      .filter((b) => !b.parentId)
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .forEach((root) => {
+        root.x = view.x + 40;
+        root.y = y;
+        y += layoutStack(root, root.x, root.y) + 32;
+      });
+    scheduleAutosave();
+  }
+
+  function resetView() {
+    scale = 1;
+    pan = { x: 0, y: 0 };
+    applyTransform();
   }
 
   // ── Kaggle search modal handlers ───────────────────────────────────────
@@ -921,34 +1384,55 @@ NB.WORKSPACE = (() => {
     if (e.key === "Enter") performKaggleSearch();
   });
 
-  function deleteBlock(blockId) {
-    const instance = blocks.find((b) => b.id === blockId);
-    if (!instance) return;
-
-    if (activeDatasetBlockId === blockId) {
-      activeDatasetBlockId = null;
-    }
-
-    // Delete entire stack below
-    const stack = getStack(instance);
-    stack.forEach((b) => {
-      const el = document.querySelector(`[data-block-id="${b.id}"]`);
-      if (el) el.remove();
-      blocks = blocks.filter((x) => x.id !== b.id);
+  function removeInstances(list) {
+    list.forEach((b) => {
+      elOf(b)?.remove();
+      if (activeDatasetBlockId === b.id) activeDatasetBlockId = null;
     });
-
-    // Detach from parent
-    if (instance.parentId) {
-      const parent = blocks.find((b) => b.id === instance.parentId);
-      if (parent) parent.childId = null;
-    }
-
-    updateBlockCount();
+    const ids = new Set(list.map((b) => b.id));
+    blocks = blocks.filter((b) => !ids.has(b.id));
   }
 
-  function updateStackVisuals() {
-    const roots = blocks.filter((b) => !b.parentId);
-    roots.forEach((root) => positionStack(root));
+  // Deletes one block. Blocks below it move up to fill the gap; anything
+  // inside a C-block's mouth goes with it.
+  function deleteBlock(blockId) {
+    const instance = byId(blockId);
+    if (!instance) return;
+
+    const parent = byId(instance.parentId);
+    const slot = instance.slot;
+    const next = byId(instance.childId);
+    const inside = instance.bodyId ? collectGroup(byId(instance.bodyId) || instance) : [];
+
+    detachBlock(instance);
+    if (next) {
+      next.parentId = null;
+      next.slot = null;
+      instance.childId = null;
+      if (parent) setLink(parent, slot, next);
+      else {
+        next.x = instance.x;
+        next.y = instance.y;
+      }
+    }
+
+    removeInstances([instance, ...inside.filter((b) => b !== instance)]);
+    finishRemoval();
+  }
+
+  // Deletes a block and everything attached below it.
+  function deleteGroup(top) {
+    if (!byId(top.id)) return;
+    detachBlock(top);
+    removeInstances(collectGroup(top));
+    finishRemoval();
+  }
+
+  function finishRemoval() {
+    layoutAll();
+    updateBlockCount();
+    if (blocks.length === 0) setHintVisible(true);
+    scheduleAutosave();
   }
 
   // ── Tooltip ────────────────────────────────────────────────────────────────
@@ -969,6 +1453,7 @@ NB.WORKSPACE = (() => {
 
   // ── Workspace Controls ─────────────────────────────────────────────────────
   function clearWorkspace() {
+    cancelAllPointers();
     document
       .getElementById("workspace-inner")
       .querySelectorAll(".workspace-block")
@@ -978,10 +1463,7 @@ NB.WORKSPACE = (() => {
     activeDatasetBlockId = null;
     window.NB_CUSTOM_DATASET = null;
     updateBlockCount();
-    const hint = document
-      .getElementById("workspace-inner")
-      ?.querySelector(".workspace-hint");
-    if (hint) hint.style.display = "";
+    setHintVisible(true);
     NB.VISUALIZER.log("🗑️ Workspace cleared", "info");
   }
 
@@ -993,19 +1475,19 @@ NB.WORKSPACE = (() => {
 
   // ── Zoom ───────────────────────────────────────────────────────────────────
   function setZoom(delta) {
-    scale = Math.max(0.4, Math.min(2, scale + delta));
-    const inner = document.getElementById("workspace-inner");
-    if (inner) inner.style.transform = `scale(${scale})`;
+    const rect = canvasEl()?.getBoundingClientRect();
+    if (!rect) return;
+    zoomAt(rect.width / 2, rect.height / 2, scale + delta);
   }
 
   // ── Save / Load (Isolated by Mode: Studio vs Playground) ────────────────────
-  function getStorageKey() {
-    const mode = NB.MODE ? NB.MODE.get() : "studio";
-    return `neuralblocks_workspace_${mode}_v1`;
+  function getStorageKey(mode) {
+    const m = mode || (NB.MODE ? NB.MODE.get() : "studio");
+    return `neuralblocks_workspace_${m}_v1`;
   }
 
-  function saveWorkspace(silent = false) {
-    const data = blocks.map((b) => {
+  function serialize() {
+    return blocks.map((b) => {
       const inputsCopy = { ...(b.inputs || {}) };
       delete inputsCopy.customDataset;
       return {
@@ -1015,11 +1497,85 @@ NB.WORKSPACE = (() => {
         x: b.x,
         y: b.y,
         parentId: b.parentId,
+        slot: b.slot,
         childId: b.childId,
+        bodyId: b.bodyId,
       };
     });
-    localStorage.setItem(getStorageKey(), JSON.stringify(data));
-    if (!silent) NB.VISUALIZER.log("💾 Workspace saved!", "success");
+  }
+
+  function writeStorage(key) {
+    try {
+      localStorage.setItem(key, JSON.stringify(serialize()));
+      return true;
+    } catch (e) {
+      console.warn("Could not save workspace:", e);
+      return false;
+    }
+  }
+
+  function saveWorkspace(silent = false) {
+    clearTimeout(autosaveTimer);
+    const ok = writeStorage(getStorageKey());
+    if (!silent && ok) NB.VISUALIZER.log("💾 Workspace saved!", "success");
+  }
+
+  let autosaveTimer = null;
+  function scheduleAutosave() {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => saveWorkspace(true), 400);
+  }
+
+  // Repairs saved data so a bad save can never break the canvas: drops
+  // unknown blocks, broken links, one-sided links and loops.
+  function sanitize(list) {
+    const valid = list.filter(
+      (b) => b && typeof b.id === "string" && NB.getBlockDef(b.defId),
+    );
+    const map = new Map(valid.map((b) => [b.id, b]));
+    valid.forEach((b) => {
+      b.x = Number.isFinite(+b.x) ? +b.x : 80;
+      b.y = Number.isFinite(+b.y) ? +b.y : 80;
+      b.inputs = b.inputs && typeof b.inputs === "object" ? b.inputs : {};
+      if (b.parentId && !b.slot) b.slot = "next"; // saves from before C-blocks nested
+      if (!map.has(b.childId)) b.childId = null;
+      if (!map.has(b.bodyId) || NB.getBlockDef(b.defId).shape !== "c-block") b.bodyId = null;
+    });
+    valid.forEach((b) => {
+      const parent = map.get(b.parentId);
+      const linked =
+        parent &&
+        ((b.slot === "body" && parent.bodyId === b.id) ||
+          (b.slot === "next" && parent.childId === b.id));
+      if (!linked) {
+        b.parentId = null;
+        b.slot = null;
+      }
+    });
+    valid.forEach((b) => {
+      const child = map.get(b.childId);
+      if (child && (child.parentId !== b.id || child.slot !== "next")) b.childId = null;
+      const body = map.get(b.bodyId);
+      if (body && (body.parentId !== b.id || body.slot !== "body")) b.bodyId = null;
+    });
+    // Break any loop by cutting the link that closes it
+    valid.forEach((b) => {
+      const seen = new Set([b.id]);
+      let cur = b;
+      while (cur.parentId) {
+        if (seen.has(cur.parentId)) {
+          const parent = map.get(cur.parentId);
+          if (parent.childId === cur.id) parent.childId = null;
+          if (parent.bodyId === cur.id) parent.bodyId = null;
+          cur.parentId = null;
+          cur.slot = null;
+          break;
+        }
+        seen.add(cur.parentId);
+        cur = map.get(cur.parentId);
+      }
+    });
+    return valid;
   }
 
   function loadWorkspace() {
@@ -1031,33 +1587,30 @@ NB.WORKSPACE = (() => {
         saved = localStorage.getItem("neuralblocks_workspace_v1");
       }
       clearWorkspace();
+      clearTimeout(autosaveTimer);
       const canvas = document.getElementById("workspace-inner");
-      if (!canvas) return;
+      if (!canvas || !saved) return;
 
-      if (!saved) {
-        const hint = canvas.querySelector(".workspace-hint");
-        if (hint) hint.style.display = "";
-        return;
-      }
-
-      const data = JSON.parse(saved);
-      const hint = canvas.querySelector(".workspace-hint");
-      if (hint && data.length > 0) hint.style.display = "none";
+      const parsed = JSON.parse(saved);
+      const data = sanitize(Array.isArray(parsed) ? parsed : []);
+      setHintVisible(data.length === 0);
 
       data.forEach((b) => {
         const instance = {
           ...b,
+          body: null,
           customDataset: null,
           customDatasetLoading: false,
         };
-        if (instance.inputs) delete instance.inputs.customDataset;
-        blocks.push(instance);
+        delete instance.inputs.customDataset;
         const el = renderWorkspaceBlock(instance);
         if (el) {
+          blocks.push(instance);
           canvas.appendChild(el);
-          attachDragHandlers(el, instance);
+          if (instance.defId === "load_dataset") updateBlockDatasetMiniCue(instance);
         }
       });
+      layoutAll();
       updateBlockCount();
     } catch (e) {
       console.warn("Could not load workspace:", e);
@@ -1108,10 +1661,8 @@ NB.WORKSPACE = (() => {
           .join("")}
       </div>
     `;
+    attachPaletteHandlers(container);
     container.querySelectorAll(".palette-block").forEach((el) => {
-      el.addEventListener("click", () =>
-        addBlockToWorkspace(el.dataset.blockId),
-      );
       el.addEventListener("mouseenter", (e) => {
         const def = NB.getBlockDef(el.dataset.blockId);
         showTooltip(e, def?.tooltip || "");
@@ -1124,9 +1675,51 @@ NB.WORKSPACE = (() => {
   function init() {
     renderPalette();
 
-    // Global mouse events for drag
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
+    // Pointer events cover mouse, pen and touch
+    document.addEventListener("pointermove", onPointerMove, { passive: false });
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("blur", cancelAllPointers);
+
+    const canvas = canvasEl();
+    canvas?.addEventListener("pointerdown", onCanvasPointerDown);
+    const panel = document.getElementById("workspace-panel");
+    panel?.addEventListener("wheel", onWorkspaceWheel, { passive: false });
+    panel?.addEventListener("gesturestart", onGestureStart, { passive: false });
+    panel?.addEventListener("gesturechange", onGestureChange, { passive: false });
+    panel?.addEventListener("gestureend", (e) => e.preventDefault(), { passive: false });
+    panel?.addEventListener("pointerenter", () => (pointerOverWorkspace = true));
+    panel?.addEventListener("pointerleave", () => (pointerOverWorkspace = false));
+    document.addEventListener("keydown", onZoomKey);
+    canvas?.addEventListener("contextmenu", (e) => {
+      if (e.target.closest(".workspace-block")) return;
+      e.preventDefault();
+      openContextMenu(e.clientX, e.clientY, null);
+    });
+    applyTransform();
+
+    // Escape drops a drag back where it started; it runs before the
+    // app-level Escape handler so a drag cancel does not also stop a run.
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key === "Escape" && (drag || document.getElementById("block-context-menu"))) {
+          e.stopImmediatePropagation();
+          closeContextMenu();
+          if (drag) endDrag(null, true);
+        }
+      },
+      true,
+    );
+    document.addEventListener("pointerdown", (e) => {
+      if (!e.target.closest("#block-context-menu")) closeContextMenu();
+    });
+    // Tooltips belong to the palette; any scroll or leaving the palette hides them
+    document.getElementById("block-list")?.addEventListener("scroll", hideTooltip, { passive: true });
+    document.getElementById("block-palette")?.addEventListener("mouseleave", hideTooltip);
+
+    // Block heights depend on the block font, so lay out again once it loads
+    document.fonts?.ready.then(layoutAll);
 
     // Search
     const searchEl = document.getElementById("block-search");
@@ -1166,23 +1759,8 @@ NB.WORKSPACE = (() => {
     if (NB.MODE) {
       NB.MODE.onChange((newMode, prevMode) => {
         // Save the previous mode's blocks silently before loading
-        if (prevMode) {
-          const prevKey = `neuralblocks_workspace_${prevMode}_v1`;
-          const data = blocks.map((b) => {
-            const inputsCopy = { ...(b.inputs || {}) };
-            delete inputsCopy.customDataset;
-            return {
-              id: b.id,
-              defId: b.defId,
-              inputs: inputsCopy,
-              x: b.x,
-              y: b.y,
-              parentId: b.parentId,
-              childId: b.childId,
-            };
-          });
-          localStorage.setItem(prevKey, JSON.stringify(data));
-        }
+        cancelAllPointers();
+        if (prevMode) writeStorage(getStorageKey(prevMode));
         // Load the new mode's workspace
         loadWorkspace();
         // If empty in this mode, optionally seed with a starter block

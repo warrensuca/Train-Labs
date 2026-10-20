@@ -20,7 +20,7 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=21" />
   </head>
   <body>
 
@@ -31,7 +31,7 @@
     <header id="app-header" role="banner">
       <!-- Logo -->
       <div id="logo">
-        <svg class="logo-mark" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <svg class="logo-mark" width="26" height="26" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect x="2" y="2" width="7" height="7" rx="1.5" fill="var(--accent)"/>
           <rect x="11" y="2" width="7" height="7" rx="1.5" fill="var(--accent)" opacity="0.5"/>
           <rect x="2" y="11" width="7" height="7" rx="1.5" fill="var(--accent)" opacity="0.5"/>
@@ -40,56 +40,33 @@
         <span class="logo-text">Train<span class="logo-accent">Labs</span></span>
       </div>
 
-      <!-- Center: Run controls -->
-      <div id="run-controls">
-        <button id="run-btn" class="ctrl-btn run" title="Run (Space)">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 1.5L10 6L2 10.5V1.5Z"/></svg>
-          Run
-        </button>
-        <button id="stop-btn" class="ctrl-btn stop" disabled title="Stop (Esc)">
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1"/></svg>
-          Stop
-        </button>
-        <button id="reset-btn" class="ctrl-btn ghost" title="Reset output">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 6A4 4 0 1 1 6 2M6 2L4 0M6 2L8 0" stroke-linecap="round"/></svg>
-          Reset
-        </button>
+      <!-- Center column: page switch -->
+      <div id="header-center">
+      <nav id="view-nav" aria-label="Pages">
+        <a href="#" class="view-nav-link active" data-view="workspace" title="Guided missions with explanations">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="2" y="2.5" width="9" height="5" rx="1.5"/><rect x="5" y="10.5" width="11" height="5" rx="1.5"/><rect x="2" y="7" width="3" height="5" rx="1"/></svg>
+          Workspace
+        </a>
+        <a href="#playground" class="view-nav-link" data-view="playground" title="Build anything, no missions">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.2"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1.2"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1.2"/><circle cx="12.75" cy="12.75" r="2.9"/></svg>
+          Playground
+        </a>
+        <a href="#dashboard" class="view-nav-link" data-view="dashboard" title="Your progress, missions and badges">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="2.5" y="9" width="3.4" height="6.5" rx="1"/><rect x="7.3" y="5" width="3.4" height="10.5" rx="1"/><rect x="12.1" y="2.5" width="3.4" height="13" rx="1"/></svg>
+          Dashboard
+        </a>
+      </nav>
 
-        <div class="ctrl-divider"></div>
-
-        <label for="speed-slider" class="speed-label">Speed</label>
-        <input type="range" id="speed-slider" min="1" max="5" value="3" aria-label="Execution speed" />
-        <span id="speed-label" class="speed-val">Normal</span>
       </div>
 
-      <!-- Right: Mode toggle + User -->
+      <!-- Right: XP + help + account -->
       <div id="header-right">
-        <div id="mode-toggle" class="mode-toggle" role="tablist" aria-label="Workspace mode">
-          <button id="mode-studio-btn" class="mode-toggle-btn active" role="tab" aria-selected="true" data-mode="studio" title="Studio: Guided with missions and explanation cards">
-            <svg class="mode-icon" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path d="M6 1.5L9.5 3.5V8.5L6 10.5L2.5 8.5V3.5L6 1.5Z" stroke-linejoin="round"/>
-              <path d="M6 1.5V10.5M2.5 3.5L9.5 8.5M2.5 8.5L9.5 3.5"/>
-            </svg>
-            <span>Studio</span>
-          </button>
-          <button id="mode-playground-btn" class="mode-toggle-btn" role="tab" aria-selected="false" data-mode="playground" title="Playground: Self-guided sandbox with no missions or card popups">
-            <svg class="mode-icon" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path d="M2 10L10 2M2 2L10 10" stroke-linecap="round"/>
-              <circle cx="6" cy="6" r="4.5"/>
-            </svg>
-            <span>Playground</span>
-          </button>
-        </div>
-
-        <!-- XP Pill -->
-        <div id="xp-display" title="Experience Points">
-          <span id="xp-level-badge">Lv.<span id="level-num">1</span></span>
-          <div id="xp-bar-track">
-            <div id="xp-bar-fill" style="width:0%"></div>
-          </div>
+        <span class="header-spacer"></span>
+        <a id="xp-display" href="#dashboard" title="Your level and XP. Open the Dashboard">
+          <span id="xp-level-badge">Lv <span id="level-num">1</span></span>
+          <span id="xp-bar-track"><span id="xp-bar-fill" style="width:0%"></span></span>
           <span id="xp-text">0 XP</span>
-        </div>
-
+        </a>
         <button id="help-btn" class="icon-btn" title="Help">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M6.5 6C6.5 5.17 7.17 4.5 8 4.5C8.83 4.5 9.5 5.17 9.5 6C9.5 7 8 7.5 8 8.5" stroke-linecap="round"/><circle cx="8" cy="11" r="0.6" fill="currentColor" stroke="none"/></svg>
         </button>
@@ -103,6 +80,9 @@
     <!-- APP SHELL: block palette + canvas + right inspector -->
     <div id="app-shell">
 
+
+      <!-- ── EDITOR PANEL: palette + canvas share one rounded panel ──────── -->
+      <div id="editor-panel">
 
       <!-- ── BLOCK PALETTE: category tabs + block list ────────────────────── -->
       <aside id="block-palette" aria-label="Block palette">
@@ -129,15 +109,27 @@
       <!-- ── CENTRAL CANVAS: the star of the show ─────────────────────────── -->
       <main id="workspace-panel" role="main">
         <div id="workspace-toolbar">
-          <span id="workspace-label">Workspace</span>
+            <div id="run-controls">
+              <button id="run-btn" class="ctrl-btn run" title="Run (Space)">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 1.5L10 6L2 10.5V1.5Z"/></svg>
+                Run
+              </button>
+              <button id="stop-btn" class="ctrl-btn stop" disabled title="Stop (Esc)">
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1"/></svg>
+                Stop
+              </button>
+              <button id="reset-btn" class="ctrl-btn ghost" title="Reset output">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 6A4 4 0 1 1 6 2M6 2L4 0M6 2L8 0" stroke-linecap="round"/></svg>
+                Reset
+              </button>
+
+              <div class="ctrl-divider"></div>
+
+              <label for="speed-slider" class="speed-label">Speed</label>
+              <input type="range" id="speed-slider" min="1" max="5" value="3" aria-label="Execution speed" />
+              <span id="speed-label" class="speed-val">Normal</span>
+            </div>
           <div id="toolbar-actions">
-            <button id="zoom-in-btn" class="toolbar-btn" title="Zoom in (+)">
-              <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="5.5" cy="5.5" r="4"/><path d="M9 9L12 12" stroke-linecap="round"/><path d="M5.5 3.5V7.5M3.5 5.5H7.5" stroke-linecap="round"/></svg>
-            </button>
-            <button id="zoom-out-btn" class="toolbar-btn" title="Zoom out (−)">
-              <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="5.5" cy="5.5" r="4"/><path d="M9 9L12 12" stroke-linecap="round"/><path d="M3.5 5.5H7.5" stroke-linecap="round"/></svg>
-            </button>
-            <div class="toolbar-divider"></div>
             <button id="clear-workspace-btn" class="toolbar-btn" title="Clear workspace">Clear</button>
             <button id="save-btn" class="toolbar-btn" title="Save workspace">Save</button>
           </div>
@@ -149,14 +141,27 @@
           aria-label="AI block workspace"
           role="application"
         >
+          <div id="canvas-zoom" aria-label="Zoom">
+            <button id="zoom-in-btn" class="canvas-zoom-btn" title="Zoom in (⌘ +)" aria-label="Zoom in">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4V14M4 9H14" stroke-linecap="round"/></svg>
+            </button>
+            <button id="zoom-out-btn" class="canvas-zoom-btn" title="Zoom out (⌘ −)" aria-label="Zoom out">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9H14" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div id="workspace-trash" title="Drag blocks here to delete them" aria-label="Trash">
+            <svg class="trash-lid" width="28" height="8" viewBox="0 0 28 8" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7H25" stroke-linecap="round"/><path d="M11 7V3.5C11 2.7 11.7 2 12.5 2H15.5C16.3 2 17 2.7 17 3.5V7" stroke-linejoin="round"/></svg>
+            <svg class="trash-can" width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 1L7.5 21C7.6 22.1 8.5 23 9.6 23H18.4C19.5 23 20.4 22.1 20.5 21L22 1" stroke-linejoin="round"/><path d="M11.5 6V18M16.5 6V18" stroke-linecap="round"/></svg>
+          </div>
           <div id="workspace-inner">
             <div class="workspace-hint">
               <span class="hint-title">Build your model</span>
-              <span class="hint-body">Select a block from the palette →  it appears here. Drag to arrange. Press <kbd>Space</kbd> to run.</span>
+              <span class="hint-body">Drag blocks from the palette and snap them together. Drag a block to the trash to delete it. Press <kbd>Space</kbd> to run.</span>
             </div>
           </div>
         </div>
       </main>
+      </div><!-- /#editor-panel -->
 
       <!-- ── RIGHT INSPECTOR: mission + stage + console ────────────────────── -->
       <aside id="inspector-panel" aria-label="Mission inspector and output">
@@ -166,23 +171,12 @@
           <button class="inspector-tab active" data-pane="mission" role="tab" aria-selected="true">Mission</button>
           <button class="inspector-tab" data-pane="stage" role="tab" aria-selected="false">Stage</button>
           <button class="inspector-tab" data-pane="console" role="tab" aria-selected="false">Console</button>
-          <button id="fullscreen-stage-btn" class="inspector-icon-btn" title="Focus panel">
-            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 5V1H5M8 1H12V5M12 8V12H8M5 12H1V8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
         </div>
 
         <!-- PANE 1: Mission Inspector -->
         <div id="pane-mission" class="inspector-pane" role="tabpanel">
 
           <div class="mission-card">
-            <div class="mission-card-top">
-              <div class="mission-status-pill">
-                <span class="pulse-dot"></span>
-                Active
-              </div>
-              <span id="inspector-mission-reward" class="xp-badge">+50 XP</span>
-            </div>
-
             <h3 id="inspector-mission-title">First Steps</h3>
             <p id="inspector-mission-desc">Load a dataset and print a message to the console.</p>
 
@@ -211,16 +205,6 @@
             </button>
           </div>
 
-          <!-- Badges strip -->
-          <div class="badges-section">
-            <div class="badges-section-header">
-              <span>Badges</span>
-              <span id="inspector-level-badge" class="level-badge">Lv.<span id="inspector-level-num">1</span></span>
-            </div>
-            <div id="inspector-badges-grid" class="badges-grid">
-              <!-- Populated by app.js -->
-            </div>
-          </div>
         </div>
 
         <!-- PANE 2: Stage (Datasets & Visualizations) -->
@@ -257,50 +241,16 @@
       </aside>
     </div><!-- /#app-shell -->
 
+    <!-- DASHBOARD: progress, missions, badges -->
+    <main id="dashboard-view" class="hidden" aria-label="Dashboard"></main>
+
+    <!-- Small notice for XP, badges and level ups -->
+    <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
 
     <!-- ════════════════════════════════════════════════════════════════════════
          MODALS — outside the shell so they overlay everything
     ═════════════════════════════════════════════════════════════════════════ -->
-
-    <!-- Missions modal -->
-    <div id="missions-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="missions-title">
-      <div class="modal-overlay"></div>
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 id="missions-title">Missions</h2>
-          <button class="modal-close" aria-label="Close missions">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 1L13 13M13 1L1 13" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <div class="modal-body" id="missions-list"></div>
-      </div>
-    </div>
-
-    <!-- Badge earned modal -->
-    <div id="badge-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="badge-earned-title">
-      <div class="modal-overlay"></div>
-      <div class="modal-content modal-centered">
-        <div id="badge-earned-icon" class="big-badge" aria-hidden="true">🏆</div>
-        <h2 id="badge-earned-title">Badge Earned</h2>
-        <p id="badge-earned-name" class="modal-sub">Achievement</p>
-        <p id="badge-earned-desc" class="modal-sub-secondary"></p>
-        <button class="modal-btn" id="badge-continue-btn">Continue</button>
-      </div>
-    </div>
-
-    <!-- Level up modal -->
-    <div id="levelup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-title">
-      <div class="modal-overlay"></div>
-      <div class="modal-content modal-centered">
-        <div class="levelup-glyph" aria-hidden="true">
-          <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 2"/><path d="M14 22L18 18L21 21L26 16" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </div>
-        <h2 id="levelup-title">Level Up</h2>
-        <p>You reached <strong>Level <span id="new-level-num">2</span></strong></p>
-        <p id="levelup-reward-text" class="modal-sub-secondary"></p>
-        <button class="modal-btn" id="levelup-continue-btn">Keep building</button>
-      </div>
-    </div>
 
     <!-- Help modal -->
     <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
@@ -315,7 +265,7 @@
         <div class="modal-body">
           <div class="help-section">
             <h3>Building a model</h3>
-            <p>Click any block in the palette to place it on the canvas. Drag blocks to arrange them. Blocks snap together to form a sequential pipeline.</p>
+            <p>Drag blocks from the palette onto the canvas, or click one to add it. Blocks snap together into a pipeline. Drag a block to the trash in the corner to delete it.</p>
           </div>
           <div class="help-section">
             <h3>Running</h3>
@@ -323,14 +273,14 @@
           </div>
           <div class="help-section">
             <h3>Missions</h3>
-            <p>Each mission guides you toward a specific ML concept. Complete all tasks in a mission to earn XP and unlock the next one.</p>
+            <p>Each mission teaches one machine learning idea. Pick a mission on the Dashboard, then finish its steps by running the blocks it asks for.</p>
           </div>
           <div class="help-section">
             <h3>Keyboard shortcuts</h3>
             <ul class="shortcut-list">
               <li><kbd>Space</kbd> — Run</li>
               <li><kbd>Esc</kbd> — Stop</li>
-              <li><kbd>Del</kbd> — Remove selected block</li>
+              <li>Right-click a block — Duplicate or delete</li>
             </ul>
           </div>
         </div>
@@ -438,16 +388,17 @@
     </div>
 
     <!-- Scripts (order matters) -->
-    <script src="js/mode.js"></script>
-    <script src="js/blocks.js"></script>
-    <script src="js/explanations.js"></script>
-    <script src="js/cards.js"></script>
-    <script src="js/gamification.js"></script>
-    <script src="js/visualizer.js"></script>
-    <script src="js/executor.js"></script>
-    <script src="js/workspace.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/mode.js?v=21"></script>
+    <script src="js/blocks.js?v=21"></script>
+    <script src="js/explanations.js?v=21"></script>
+    <script src="js/cards.js?v=21"></script>
+    <script src="js/gamification.js?v=21"></script>
+    <script src="js/visualizer.js?v=21"></script>
+    <script src="js/executor.js?v=21"></script>
+    <script src="js/workspace.js?v=21"></script>
+    <script src="js/auth.js?v=21"></script>
+    <script src="js/dashboard.js?v=21"></script>
+    <script src="js/app.js?v=21"></script>
   </body>
 </html>
 

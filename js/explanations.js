@@ -21,7 +21,8 @@
 // classification metrics, ROC/AUC, linear & logistic regression, neural nets),
 // fast.ai Lessons 3 (how a neural net fits a function, gradient descent),
 // 5 (building a model from scratch, linear model → neural net) and
-// 8 (convolutions). NLP and RL blocks are intentionally not covered yet.
+// 8 (convolutions), plus the basic ideas of text processing and learning
+// from rewards.
 // ============================================================================
 
 window.NB = window.NB || {};
@@ -416,7 +417,7 @@ NB.EXPLANATIONS = {
   plot_history: {
     title: "Plot Training History",
     what: "Draws a line for the loss (and accuracy) after every epoch.",
-    why: "The shape tells the story. Going down = learning. Flat = stuck (try another learning rate). Training improving while validation gets worse = overfitting.",
+    why: "The shape tells the story. Going down = learning. Flat = stuck (try another learning rate). Getting better on the practice data while getting worse on new data = memorizing (overfitting).",
     when: "Right after training, every time. It's the quickest way to see what went right or wrong.",
     visual: "loss",
   },
@@ -478,6 +479,83 @@ NB.EXPLANATIONS = {
     why: "Classifying says “there's a dog.” Detection says where the dog is — and that there's also a ball and a person.",
     when: "When location or counting matters. Very small or overlapping objects are easy for it to miss.",
     visual: "boxes",
+  },
+
+  // ══ NATURAL LANGUAGE ══════════════════════════════════════════════════════
+  tokenize_text: {
+    title: "Split into Words",
+    what: "Cuts a sentence into separate words, called tokens.",
+    why: "A computer sees a sentence as one long string of letters. Splitting it into words is the first step before it can count, compare, or learn from them.",
+    when: "First, whenever you work with text. Real tools also split off punctuation and parts of words, like \u201cplay\u201d + \u201cing\u201d.",
+    example: "\u201cI love AI\u201d \u2192 [I] [love] [AI]",
+    visual: "flow",
+  },
+  analyze_sentiment: {
+    title: "Sentiment",
+    what: "Guesses whether a sentence sounds happy, sad, or neutral.",
+    why: "Companies use this to read thousands of reviews at once. It turns feelings in text into something a computer can count.",
+    when: "On short sentences with clear feelings. It gets fooled by jokes and sarcasm: \u201cOh great, it broke again\u201d sounds happy word by word but isn't.",
+    visual: "chart",
+  },
+  classify_spam: {
+    title: "Spam Check",
+    what: "Looks for warning signs, like \u201cFREE\u201d or \u201cCLICK NOW\u201d, to guess whether a message is junk (spam) or normal (ham).",
+    why: "It is a classifier for text: two groups, and the computer has to pick one, just like the flower and Titanic models.",
+    when: "To see how text classification works. Spammers change their words to sneak past rules, which is why real spam filters learn from examples instead.",
+    visual: "filter",
+  },
+  word_frequency: {
+    title: "Word Counts",
+    what: "Counts how many times each word appears and draws them as a bar chart.",
+    why: "Counting words is one of the simplest ways to turn text into numbers. The most common words often tell you what a text is about.",
+    when: "After splitting text into words. Tiny words like \u201cthe\u201d and \u201ca\u201d usually win, so they're often ignored.",
+    visual: "chart",
+  },
+  encode_text: {
+    title: "Text to Numbers",
+    what: "Turns each letter into a number.",
+    why: "Models only understand numbers. Every AI that reads text, including chatbots, first turns words into numbers.",
+    when: "To see what a computer actually stores. Real language models turn whole words or word pieces into numbers, not single letters.",
+    example: "\u201cHi\u201d \u2192 72, 105",
+    visual: "pixels",
+  },
+
+  // ══ REINFORCEMENT LEARNING ════════════════════════════════════════════════
+  create_agent: {
+    title: "Create a Robot (Agent)",
+    what: "Makes a robot, called an agent, that will learn by trying things.",
+    why: "Some problems have no answer key. Instead of studying examples, the agent learns from what happens after each move, like learning a video game by playing it.",
+    when: "First, before picking a world or giving rewards.",
+    visual: "flow",
+  },
+  set_env: {
+    title: "Pick a World",
+    what: "Chooses the world the robot explores: a small grid or a bigger maze, with walls and a goal.",
+    why: "The world decides what moves are possible and what happens after each one.",
+    when: "After creating the robot. A bigger maze is harder, so it needs more practice to learn.",
+    visual: "flow",
+  },
+  set_reward: {
+    title: "Give Rewards",
+    what: "Sets how many points the robot gets for things like reaching the goal or bumping into a wall.",
+    why: "Points are the only way the robot knows what is good. Positive points mean \u201cdo more of that\u201d, negative points mean \u201cavoid that\u201d.",
+    when: "Before training. Rewards change what it learns: if bumping walls costs nothing, it won't bother avoiding them.",
+    tryIt: "Train once with the normal rewards, then set the goal reward to 0 and train again. Does the robot still find the goal?",
+    visual: "flow",
+  },
+  train_agent: {
+    title: "Practice (Train)",
+    what: "Lets the robot play many rounds, called episodes. At first it moves randomly, then it uses what earned the most points.",
+    why: "Each round it remembers which moves led to points. Over many rounds, good moves get picked more often.",
+    when: "After setting up the world and rewards. Too few rounds and it hasn't learned yet; the bar chart shows its points going up as it learns.",
+    visual: "loss",
+  },
+  visualize_agent: {
+    title: "Watch It Go",
+    what: "Shows the path the robot takes using what it learned.",
+    why: "Seeing the path tells you whether it really learned to reach the goal, or just wanders.",
+    when: "After training. If it gets stuck, train it for more rounds.",
+    visual: "flow",
   },
 
   // ══ LOGIC & CONTROL ═══════════════════════════════════════════════════════
@@ -563,7 +641,7 @@ NB.EXPLANATIONS = {
   },
   celebrate: {
     title: "Celebrate",
-    what: "Plays a celebration animation.",
+    what: "Shows a \u201cNice work!\u201d card on the Stage.",
     why: "Marking success makes experiments fun — and pairs nicely with an “if accuracy” check.",
     when: "Inside “if accuracy” so you only celebrate results that are actually good.",
     visual: "chart",

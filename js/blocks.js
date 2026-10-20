@@ -238,7 +238,7 @@ NB.BLOCKS = [
       { type: "text", name: "label", default: "last", width: 70 },
     ],
     tooltip:
-      '📈 Linear Regression: fits the best straight line through chosen feature(s). Specify feature columns (comma-separated indices or names) and label column (index, name, or "last").',
+      '📈 Linear Regression: draws the best straight line through your data to predict a number. "features" are the clue columns (0 = the first column), "label" is the column to predict ("last" = the last column).',
     xp: 20,
     level: 2,
   },
@@ -251,7 +251,7 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myLogReg", width: 75 },
     ],
     tooltip:
-      "📊 Logistic Regression: predicts categories by learning probability curves. Perfect for yes/no decisions like survival or spam!",
+      "📊 Logistic Regression: gives the chance (0% to 100%) that the answer is yes. Great for yes/no questions like \"did this passenger survive?\"",
     xp: 20,
     level: 2,
   },
@@ -266,7 +266,7 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myKMeans", width: 70 },
     ],
     tooltip:
-      "🎯 K-Means Clustering: groups similar data points into k clusters — no labels needed! Finds hidden patterns in your data.",
+      "🎯 K-Means: sorts examples into k groups of similar ones, without being told the answers.",
     xp: 20,
     level: 2,
   },
@@ -293,7 +293,7 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myKNN", width: 70 },
     ],
     tooltip:
-      "🎯 Tests your model on the test set (data it has NEVER seen) and shows the % of correct predictions.",
+      "🎯 Quizzes your model on the test data (examples it has never seen) and shows the percent it got right.",
     xp: 20,
     level: 1,
   },
@@ -308,7 +308,7 @@ NB.BLOCKS = [
       { type: "text", name: "input", default: "5.1,3.5,1.4,0.2", width: 130 },
     ],
     tooltip:
-      "🔮 Makes a single prediction! Enter comma-separated feature values matching your dataset.",
+      "🔮 Asks your trained model about one new example. Type its numbers separated by commas, in the same order as the dataset columns.",
     xp: 15,
     level: 2,
   },
@@ -321,7 +321,7 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myKNN", width: 70 },
     ],
     tooltip:
-      "📊 A grid showing correct vs incorrect predictions for each class. Great for understanding model mistakes!",
+      "📊 A grid that shows, for each kind of answer, how often the model got it right and what it mixed it up with.",
     xp: 25,
     level: 3,
   },
@@ -381,7 +381,7 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myLogReg", width: 70 },
     ],
     tooltip:
-      "📉 ROC curve plots true-positive vs false-positive rate. A higher AUC score means a better classifier!",
+      "📉 Shows the trade-off between catching more yes answers and making more false alarms. The closer the AUC score is to 1, the better.",
     xp: 25,
     level: 3,
   },
@@ -398,7 +398,7 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myNN", width: 75 },
     ],
     tooltip:
-      "🧠 Creates a new empty neural network. You'll add layers to build its architecture!",
+      "🧠 Creates a new, empty neural network. Next, add layers to build it!",
     xp: 20,
     level: 2,
   },
@@ -419,7 +419,7 @@ NB.BLOCKS = [
       },
     ],
     tooltip:
-      "🔲 Dense (fully-connected) layer: every neuron connects to all neurons in the next layer. The most common layer type!",
+      "🔲 Adds a layer of neurons. Every neuron connects to every neuron in the layer before it. Use relu for most layers.",
     xp: 15,
     level: 2,
   },
@@ -441,7 +441,7 @@ NB.BLOCKS = [
       },
     ],
     tooltip:
-      '💧 Dropout randomly switches off neurons during training. This prevents the model from "memorizing" and helps it generalize!',
+      "💧 Randomly switches off some neurons while training, so the network learns real patterns instead of memorizing answers.",
     xp: 20,
     level: 3,
   },
@@ -525,7 +525,7 @@ NB.BLOCKS = [
       { type: "text", name: "input", default: "1,0,1,0", width: 110 },
     ],
     tooltip:
-      "🔮 Runs a forward pass through your trained neural network for a new input.",
+      "🔮 Asks your trained network about one new example. Type its numbers in the same order as the dataset columns.",
     xp: 15,
     level: 3,
   },
@@ -538,7 +538,7 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myNN", width: 75 },
     ],
     tooltip:
-      "📋 Displays the layers, output shapes, and total parameter count of your neural network.",
+      "📋 Lists your network's layers and how many numbers (weights) it has to learn.",
     xp: 10,
     level: 2,
   },
@@ -665,7 +665,7 @@ NB.BLOCKS = [
       },
     ],
     tooltip:
-      "😊😐😢 Detects whether text is positive, negative, or neutral using NLP techniques.",
+      "😊😐😢 Guesses whether a sentence sounds happy, sad, or neutral.",
     xp: 20,
     level: 3,
   },
@@ -679,7 +679,7 @@ NB.BLOCKS = [
       "into words",
     ],
     tooltip:
-      "✂️ Splits text into individual word tokens — the first step in almost every NLP pipeline!",
+      "✂️ Splits a sentence into separate words. Computers usually do this first when working with text.",
     xp: 10,
     level: 3,
   },
@@ -698,7 +698,7 @@ NB.BLOCKS = [
       "as spam/ham",
     ],
     tooltip:
-      "📧 Uses rule-based NLP to detect whether a message looks like spam.",
+      "📧 Checks a message for warning signs like \"FREE\" or \"CLICK NOW\" to guess if it is spam (junk) or ham (a normal message).",
     xp: 25,
     level: 4,
   },
@@ -730,7 +730,7 @@ NB.BLOCKS = [
       "as numbers",
     ],
     tooltip:
-      "🔢 Converts each character to its numeric code — how text becomes data for neural networks!",
+      "🔢 Turns each letter into a number. Computers can only learn from numbers, so text has to become numbers first.",
     xp: 15,
     level: 4,
   },
@@ -747,7 +747,7 @@ NB.BLOCKS = [
       { type: "text", name: "agent", default: "myAgent", width: 85 },
     ],
     tooltip:
-      "🤖 Creates a Reinforcement Learning agent that learns by exploring and receiving rewards!",
+      "🤖 Creates a robot (an agent) that learns by trying things and getting points for good moves.",
     xp: 25,
     level: 4,
   },
@@ -760,7 +760,7 @@ NB.BLOCKS = [
       {
         type: "dropdown",
         name: "env",
-        options: ["Grid World 4×4", "Maze 6×6", "Cart-Pole", "Mountain Car"],
+        options: ["Grid World 4×4", "Maze 6×6"],
       },
     ],
     tooltip:
@@ -785,7 +785,7 @@ NB.BLOCKS = [
       },
     ],
     tooltip:
-      "🎁 Defines when your agent gets a reward (+) or penalty (-). Rewards teach the agent what to do!",
+      "🎁 Sets how many points the robot gets. Positive points mean \"do more of that\", negative points mean \"avoid that\". Use it before training.",
     xp: 20,
     level: 4,
   },
@@ -815,7 +815,7 @@ NB.BLOCKS = [
       "navigating environment",
     ],
     tooltip:
-      "🎬 Animates the trained agent navigating through its environment using the learned policy.",
+      "🎬 Shows your trained robot moving through its world, using what it learned.",
     xp: 15,
     level: 4,
   },
@@ -905,7 +905,7 @@ NB.BLOCKS = [
       { type: "text", name: "msg", default: "Hello, AI World! 🤖", width: 210 },
     ],
     tooltip:
-      "📋 Prints a message to the console output panel at the bottom right.",
+      "📋 Writes a message in the Console tab on the right.",
     xp: 5,
     level: 1,
   },
@@ -937,7 +937,7 @@ NB.BLOCKS = [
       "in AI Stage",
     ],
     tooltip:
-      "💬 Shows a message speech bubble in the AI Stage from the robot character.",
+      "💬 Shows a message on the Stage.",
     xp: 5,
     level: 1,
   },
@@ -985,7 +985,7 @@ NB.BLOCKS = [
     shape: "stack",
     label: ["🎉  celebrate!"],
     tooltip:
-      "🥳 Triggers a celebration animation when your AI succeeds! Use after a high-accuracy result!",
+      "🥳 Shows a \"Nice work!\" card on the Stage. Put it inside \"if accuracy\" to celebrate only good results.",
     xp: 5,
     level: 1,
   },

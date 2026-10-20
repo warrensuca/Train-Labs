@@ -931,18 +931,22 @@ NB.EXECUTOR = (() => {
   }
 
   // ── TF.js Neural Network Wrapper ──────────────────────────────────────────
+  // Layers are recorded as specs and the TF model is only built at training
+  // time, once the number of input columns and classes is known. Building
+  // earlier fails as soon as a second layer is added, because TF cannot size
+  // a layer whose input width is still unknown.
   class TFNeuralNetwork {
     constructor(name) {
       this.name = name;
-      this.model = tf.sequential();
+      this.model = null;
+      this.specs = [];
       this.layers = [];
       this.compiled = false;
+      this.compileOpts = null;
       this.history = { loss: [], acc: [] };
     }
     addDenseLayer(neurons, activation) {
-      const cfg = { units: neurons, activation };
-      if (this.layers.length === 0) cfg.inputShape = [null];
-      this.model.add(tf.layers.dense(cfg));
+      this.specs.push({ type: "dense", units: Math.max(1, neurons | 0), activation });
       this.layers.push({
         name: `dense_${this.layers.length + 1}`,
         type: "Dense",
@@ -951,7 +955,7 @@ NB.EXECUTOR = (() => {
       });
     }
     addDropout(rate) {
-      this.model.add(tf.layers.dropout({ rate }));
+      this.specs.push({ type: "dropout", rate: Math.min(0.9, Math.max(0, rate || 0)) });
       this.layers.push({
         name: `dropout_${this.layers.length + 1}`,
         type: "Dropout",
@@ -960,15 +964,48 @@ NB.EXECUTOR = (() => {
       });
     }
     compile(loss, optimizer, lr) {
+      this.compileOpts = { loss, optimizer, lr };
+      this.compiled = true;
+    }
+    // Builds the real model. Adds a softmax output layer with one unit per
+    // class unless the student's last layer already is one.
+    build(inputDim, numClasses) {
+      if (this.model) this.model.dispose();
+      this.model = tf.sequential();
+      let first = true;
+      const add = (layer) => {
+        this.model.add(layer);
+        first = false;
+      };
+      const inputOpt = () => (first ? { inputShape: [inputDim] } : {});
+      this.specs.forEach((sp) => {
+        if (sp.type === "dense") {
+          add(tf.layers.dense({ units: sp.units, activation: sp.activation, ...inputOpt() }));
+        } else if (sp.type === "dropout") {
+          add(tf.layers.dropout({ rate: sp.rate, ...inputOpt() }));
+        }
+      });
+      const last = [...this.specs].reverse().find((sp) => sp.type === "dense");
+      const hasOutput = last && last.units === numClasses && last.activation === "softmax"
+        && this.specs[this.specs.length - 1] === last;
+      if (!hasOutput) {
+        add(tf.layers.dense({ units: numClasses, activation: "softmax", ...inputOpt() }));
+      }
       const opts = {
         adam: tf.train.adam,
         sgd: tf.train.sgd,
         rmsprop: tf.train.rmsprop,
         adagrad: tf.train.adagrad,
       };
+      const { optimizer, lr } = this.compileOpts || {};
       const optFn = opts[optimizer] || tf.train.adam;
-      this.model.compile({ loss, optimizer: optFn(lr), metrics: ["accuracy"] });
-      this.compiled = true;
+      // Classification with one-hot labels, so this loss is the one that fits
+      this.model.compile({
+        loss: "categoricalCrossentropy",
+        optimizer: optFn(+lr > 0 ? +lr : 0.001),
+        metrics: ["accuracy"],
+      });
+      return !hasOutput;
     }
     async train(X, Y_onehot, epochs, batchSize, onEpoch) {
       const xs = tf.tensor2d(X);
@@ -978,11 +1015,16 @@ NB.EXECUTOR = (() => {
         epochs,
         batchSize,
         validationSplit: 0.1,
+        // TF's own yielding waits on requestAnimationFrame, which browsers
+        // pause in background tabs, so training froze if the student switched
+        // tabs. Yield with a timer after each epoch instead.
+        yieldEvery: "never",
         callbacks: {
           onEpochEnd: async (epoch, logs) => {
             this.history.loss.push(+(logs.loss || 0).toFixed(4));
             this.history.acc.push(+(logs.acc || logs.accuracy || 0).toFixed(4));
             if (onEpoch) onEpoch(epoch + 1, epochs, logs);
+            await new Promise((r) => setTimeout(r, 0));
           },
         },
       });
@@ -990,6 +1032,7 @@ NB.EXECUTOR = (() => {
       ys.dispose();
     }
     predict(x) {
+      if (!this.model) throw new Error("Train the network before predicting");
       const result = this.model.predict(tf.tensor2d([x]));
       const probs = Array.from(result.dataSync());
       result.dispose();
@@ -998,9 +1041,13 @@ NB.EXECUTOR = (() => {
   }
 
   // ── RL Grid World Agent ───────────────────────────────────────────────────
+  // Points the robot gets. The "give reward" block changes these.
+  const DEFAULT_REWARDS = { goal: 10, wall: -1, step: -0.1 };
+
   class GridWorldAgent {
-    constructor(gridSize) {
+    constructor(gridSize, rewards = DEFAULT_REWARDS) {
       this.gridSize = gridSize;
+      this.rewards = { ...DEFAULT_REWARDS, ...rewards };
       this.qTable = {};
       this.goalPos = [gridSize - 1, gridSize - 1];
       this.startPos = [0, 0];
@@ -1040,11 +1087,11 @@ NB.EXECUTOR = (() => {
         newPos[1] >= this.gridSize ||
         this._isWall(newPos)
       ) {
-        return { newPos: pos, reward: -1, done: false }; // wall hit
+        return { newPos: pos, reward: this.rewards.wall, done: false }; // wall or edge
       }
       const atGoal =
         newPos[0] === this.goalPos[0] && newPos[1] === this.goalPos[1];
-      return { newPos, reward: atGoal ? 10 : -0.1, done: atGoal };
+      return { newPos, reward: atGoal ? this.rewards.goal : this.rewards.step, done: atGoal };
     }
     train(episodes, onProgress) {
       let eps = 0.9,
@@ -1126,7 +1173,30 @@ NB.EXECUTOR = (() => {
     return new Promise((r) => setTimeout(r, ms));
   }
 
+  // Finds the model a block names. Kids often make "myTree" and leave the
+  // next block saying "myKNN", so if that name doesn't exist we fall back to
+  // the most recently created model of the right kind and say so.
+  function findModel(ctx, name, wantType) {
+    const fits = (m) => m && (!wantType || m.type === wantType);
+    if (fits(ctx.models[name])) return ctx.models[name];
+    const order = ctx.modelOrder || [];
+    for (let i = order.length - 1; i >= 0; i--) {
+      const m = ctx.models[order[i]];
+      if (fits(m)) {
+        V.log(`ℹ️ There's no model called "${name}", so I used "${order[i]}", the one you made last.`, "info");
+        return m;
+      }
+    }
+    return null;
+  }
+
+  function rememberModel(ctx, name) {
+    ctx.modelOrder = (ctx.modelOrder || []).filter((n) => n !== name);
+    ctx.modelOrder.push(name);
+  }
+
   async function executeBlock(block, ctx, speed) {
+    if (block.defId !== "when_run") ctx.blocksRun = (ctx.blocksRun || 0) + 1;
     if (ctx.stopped) return;
     const id = block.defId;
     const inp = block.inputs;
@@ -1294,6 +1364,7 @@ NB.EXECUTOR = (() => {
           `🔵 Created KNN classifier "${inp.model}" (k=${inp.k})`,
           "success",
         );
+        rememberModel(ctx, inp.model);
         break;
       }
       case "create_decision_tree": {
@@ -1302,6 +1373,7 @@ NB.EXECUTOR = (() => {
           clf: new DecisionTreeClassifier(),
         };
         V.log(`🌳 Created Decision Tree "${inp.model}"`, "success");
+        rememberModel(ctx, inp.model);
         break;
       }
       case "create_linear_reg": {
@@ -1318,6 +1390,7 @@ NB.EXECUTOR = (() => {
           `📈 Created Linear Regression "${inp.model}" (features=${featuresSpec}, label=${labelSpec})`,
           "success",
         );
+        rememberModel(ctx, inp.model);
         break;
       }
       case "create_logistic_reg": {
@@ -1326,6 +1399,7 @@ NB.EXECUTOR = (() => {
           clf: new LogisticRegression(),
         };
         V.log(`📊 Created Logistic Regression "${inp.model}"`, "success");
+        rememberModel(ctx, inp.model);
         break;
       }
       case "create_kmeans": {
@@ -1338,12 +1412,13 @@ NB.EXECUTOR = (() => {
           `🎯 Created K-Means clusterer "${inp.model}" (k=${inp.k})`,
           "success",
         );
+        rememberModel(ctx, inp.model);
         break;
       }
       case "train_model": {
-        const mdl = ctx.models[inp.model];
+        const mdl = findModel(ctx, inp.model);
         if (!mdl) {
-          V.log(`❌ Model "${inp.model}" not found. Create it first!`, "error");
+          V.log(`❌ There's no model to train yet. Add a "create" block above this one first!`, "error");
           break;
         }
         const rows = ctx.trainData || ctx.dataset?.data;
@@ -1439,9 +1514,9 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "show_accuracy": {
-        const mdl = ctx.models[inp.model];
+        const mdl = findModel(ctx, inp.model);
         if (!mdl) {
-          V.log(`❌ Model "${inp.model}" not found`, "error");
+          V.log(`❌ There's no model yet. Create and train one first!`, "error");
           break;
         }
         const rows = ctx.testData || ctx.dataset?.data;
@@ -1462,9 +1537,9 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "predict_ml": {
-        const mdl = ctx.models[inp.model];
+        const mdl = findModel(ctx, inp.model);
         if (!mdl) {
-          V.log(`❌ Model "${inp.model}" not found`, "error");
+          V.log(`❌ There's no model yet. Create and train one first!`, "error");
           break;
         }
         const x = inp.input.split(",").map(Number);
@@ -1479,9 +1554,9 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "show_confusion_matrix": {
-        const mdl = ctx.models[inp.model];
+        const mdl = findModel(ctx, inp.model);
         if (!mdl) {
-          V.log(`❌ Model "${inp.model}" not found`, "error");
+          V.log(`❌ There's no model yet. Create and train one first!`, "error");
           break;
         }
         const rows = ctx.testData || ctx.dataset?.data;
@@ -1521,8 +1596,8 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "show_clusters": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "kmeans") {
+        const mdl = findModel(ctx, inp.model, "kmeans");
+        if (!mdl) {
           V.log(
             `❌ K-Means model "${inp.model}" not found. Create and train it first!`,
             "error",
@@ -1546,8 +1621,8 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "show_regression_line": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "reg") {
+        const mdl = findModel(ctx, inp.model, "reg");
+        if (!mdl) {
           V.log(
             `❌ Linear regression "${inp.model}" not found. Create and train it first!`,
             "error",
@@ -1590,8 +1665,8 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "show_roc_curve": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "logreg") {
+        const mdl = findModel(ctx, inp.model, "logreg");
+        if (!mdl) {
           V.log(
             `❌ Logistic regression "${inp.model}" not found. Create and train it first!`,
             "error",
@@ -1696,44 +1771,19 @@ NB.EXECUTOR = (() => {
           labels.map((_, i) => (i === labelIdx[y] ? 1 : 0)),
         );
 
-        // Fix input shape on first layer
-        if (mdl.net.model.layers.length > 0) {
-          try {
-            mdl.net.model.layers[0].batchInputShape = [null, X[0].length];
-          } catch (e) {}
-        }
-        // Rebuild model with correct input shape if needed
-        const epochs = +inp.epochs,
-          batch = +inp.batch;
+        const epochs = Math.max(1, +inp.epochs || 10),
+          batch = Math.max(1, +inp.batch || 32);
 
         V.log(
           `🏋️ Training "${inp.model}" for ${epochs} epochs on ${X.length} examples...`,
           "info",
         );
         try {
-          // Rebuild model properly
-          const net = new TFNeuralNetwork(inp.model);
-          const origLayers = mdl.net.layers.filter((l) => l.type !== "Dropout");
-          net.model = tf.sequential();
-          mdl.net.model.layers.forEach((layer, i) => {
-            const cfg = layer.getConfig();
-            if (i === 0 && layer.constructor.className === "Dense") {
-              cfg.batchInputShape = [null, X[0].length];
-            }
-            try {
-              net.model.add(tf.layers.fromConfig(layer.constructor, cfg));
-            } catch (e) {}
-          });
-          if (net.model.layers.length === 0) {
-            // Fallback: build a simple 2-layer network
-            net.addDenseLayer(64, "relu");
-            net.addDenseLayer(labels.length, "softmax");
+          const net = mdl.net;
+          const addedOutput = net.build(X[0].length, labels.length);
+          if (addedOutput) {
+            V.log(`➕ Added an output layer with ${labels.length} neurons, one per class`, "info");
           }
-          net.compile(
-            mdl.net.model.loss || "categoricalCrossentropy",
-            "adam",
-            0.001,
-          );
           net.history = { loss: [], acc: [] };
 
           await net.train(X, Y_onehot, epochs, batch, (ep, total, logs) => {
@@ -1741,7 +1791,6 @@ NB.EXECUTOR = (() => {
               V.log(`Epoch ${ep}/${total} — Loss: ${(logs.loss || 0).toFixed(4)}`, "info");
             }
           });
-          mdl.net = net;
           mdl.labels = labels;
           const finalLoss = mdl.net.history.loss.slice(-1)[0];
           const finalAcc = mdl.net.history.acc.slice(-1)[0];
@@ -2064,7 +2113,12 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Create an agent first!", "warn");
           break;
         }
-        V.log(`🎁 Set reward ${inp.reward} when agent "${inp.event}"`, "info");
+        // "hits wall" and "falls off" both mean bumping into the edge of the world
+        const key = { "reaches goal": "goal", "hits wall": "wall", "falls off": "wall", "takes a step": "step" }[inp.event];
+        if (key) {
+          agentObj.rewards = { ...(agentObj.rewards || {}), [key]: +inp.reward || 0 };
+        }
+        V.log(`🎁 ${inp.agent || "The agent"} now gets ${inp.reward} points when it ${inp.event}`, "info");
         break;
       }
       case "train_agent": {
@@ -2074,7 +2128,7 @@ NB.EXECUTOR = (() => {
           break;
         }
         const size = agentObj.env?.includes("6") ? 6 : 4;
-        const agent = new GridWorldAgent(size);
+        const agent = new GridWorldAgent(size, agentObj.rewards);
         V.log(
           `🏃 Training "${inp.agent || "agent"}" for ${inp.episodes} episodes...`,
           "info",
@@ -2258,7 +2312,7 @@ NB.EXECUTOR = (() => {
         V.log(`⚠️ Block "${id}" not implemented yet`, "warn");
     }
 
-    G.onBlockUsed(id);
+    G.onBlockUsed(id, block.inputs);
   }
 
   function showVisualization_img(src, filterName, cssFilter) {
@@ -2309,15 +2363,29 @@ NB.EXECUTOR = (() => {
     const hat = stacks.find((s) => s[0]?.defId === "when_run");
     const toRun = hat ? [hat, ...stacks.filter((s) => s !== hat)] : stacks;
 
-    for (const stack of toRun) {
-      if (runCtx.stopped) break;
-      await executeStack(stack, runCtx, speed);
+    // A block that throws stops the program with a message instead of
+    // leaving the Run button stuck.
+    let failed = false;
+    try {
+      for (const stack of toRun) {
+        if (runCtx.stopped) break;
+        await executeStack(stack, runCtx, speed);
+      }
+    } catch (err) {
+      failed = true;
+      console.error(err);
+      V.log(`❌ Something went wrong: ${err?.message || err}`, "error");
+      V.setCharacterEmotion("idle");
     }
 
     document
       .querySelectorAll(".workspace-block")
       .forEach((el) => el.classList.remove("executing"));
-    if (!runCtx.stopped) {
+    // "Speed Runner" badge: a model trained and quizzed in fewer than 5 blocks
+    if (!runCtx.stopped && !failed && runCtx.lastAccuracy != null && runCtx.blocksRun < 5) {
+      G.trackStat("quick_pipeline");
+    }
+    if (!runCtx.stopped && !failed) {
       V.log("✅ Program finished!", "success");
       V.setCharacterEmotion("happy");
     }

@@ -416,7 +416,7 @@ NB.VISUALIZER = (() => {
   // ── Reinforcement Learning Grid Viz ───────────────────────────────────────
   function showRLGrid(gridSize, agentPos, goalPos, walls, path) {
     const size = gridSize || 4;
-    let html = `<div class="rl-grid-wrap"><div class="rl-title">🎮 RL Environment — Grid World ${size}×${size}</div>
+    let html = `<div class="rl-grid-wrap"><div class="rl-title">Robot world (${size}×${size})</div>
       <div class="rl-grid" style="grid-template-columns:repeat(${size},1fr)">`;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
@@ -434,35 +434,21 @@ NB.VISUALIZER = (() => {
     showVisualization(html);
   }
 
-  // ── Celebrate Confetti ─────────────────────────────────────────────────────
+  // ── Celebrate ─────────────────────────────────────────────────────
+  // A calm "well done" card in the Stage: a check mark and one line.
   function celebrate() {
     clearStage();
     const viz = document.getElementById('stage-visualization');
     if (!viz) return;
     viz.classList.remove('hidden');
-    viz.innerHTML = `<div class="celebrate-container">
-      <div class="celebrate-text">🎉 Amazing Work! 🎉</div>
-      <div class="celebrate-sub">Your AI is incredible!</div>
-      <div class="confetti-wrap" id="confetti-wrap"></div>
+    viz.innerHTML = `<div class="celebrate-card">
+      <div class="celebrate-check" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 14.5L12 19.5L21 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="celebrate-title">Nice work!</div>
+      <div class="celebrate-sub">Your program ran all the way through.</div>
     </div>`;
     setCharacterEmotion('excited');
-
-    const wrap = document.getElementById('confetti-wrap');
-    if (!wrap) return;
-    const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#F97316', '#06B6D4'];
-    for (let i = 0; i < 40; i++) {
-      const dot = document.createElement('div');
-      dot.className = 'confetti-dot';
-      dot.style.cssText = `
-        left:${Math.random()*100}%;
-        background:${colors[Math.floor(Math.random()*colors.length)]};
-        animation-delay:${Math.random()*1.5}s;
-        animation-duration:${1.5 + Math.random()}s;
-        width:${6 + Math.random()*8}px;
-        height:${6 + Math.random()*8}px;
-        border-radius:${Math.random() > 0.5 ? '50%' : '2px'};`;
-      wrap.appendChild(dot);
-    }
   }
 
   // ── Image Display (CORS-safe, data-URL based) ──────────────────────────────
