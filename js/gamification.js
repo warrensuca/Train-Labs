@@ -9,7 +9,7 @@ window.NB = window.NB || {};
 NB.GAMIFICATION = (() => {
 
   // ── Constants ──────────────────────────────────────────────────────────────
-  const STORAGE_KEY = 'neuralblocks_save_v1';
+  const STORAGE_KEY = 'neuralblocks_save_v2';
   const XP_PER_LEVEL = [0, 100, 250, 500, 900, 1500, 2500, 4000, 6000, 9000, 13000];
 
   // ── Badge Definitions ──────────────────────────────────────────────────────
@@ -84,7 +84,7 @@ NB.GAMIFICATION = (() => {
         { desc: 'Put every column on the same 0 to 1 scale', blockId: 'normalize_data', done: false },
         { desc: 'Create K-Means with k = 3 groups',     blockId: 'create_kmeans',  done: false },
         { desc: 'Train it so it finds the groups',      blockId: 'train_model',    done: false },
-        { desc: 'Show the groups it found',             blockId: 'show_clusters',  done: false },
+        { desc: 'Plot the groups it found on a scatter plot', blockId: 'show_scatter', altBlockIds: ['show_clusters'], done: false },
       ]
     },
     {
@@ -388,8 +388,11 @@ NB.GAMIFICATION = (() => {
     NB.EVENTS.emit('mission_changed', { id });
   }
 
+  // A step can accept other blocks too (altBlockIds), e.g. "show clusters"
+  // for a "scatter plot" step.
   function stepMatches(step, blockId, inputs) {
-    if (step.blockId !== blockId) return false;
+    const ids = [step.blockId, ...(Array.isArray(step.altBlockIds) ? step.altBlockIds : [])];
+    if (!ids.includes(blockId)) return false;
     if (!step.match) return true;
     return Object.entries(step.match).every(([k, v]) => String(inputs?.[k]) === String(v));
   }
@@ -430,6 +433,26 @@ NB.GAMIFICATION = (() => {
     };
   }
 
+  function resetMission(missionId) {
+    if (!missionId) missionId = (getActiveMission() || MISSIONS[0])?.id;
+    if (!missionId) return;
+    state.missionProgress[missionId] = [];
+    state.completedMissions = state.completedMissions.filter(id => id !== missionId);
+    save();
+    NB.EVENTS.emit('mission_reset', { missionId });
+  }
+
+  function resetAllMissions() {
+    state.completedMissions = [];
+    state.missionProgress = {};
+    state.activeMissionId = null;
+    MISSIONS.forEach(m => {
+      state.missionProgress[m.id] = [];
+    });
+    save();
+    NB.EVENTS.emit('mission_reset', { all: true });
+  }
+
   // ── Public API ─────────────────────────────────────────────────────────────
   return {
     init() {
@@ -442,6 +465,8 @@ NB.GAMIFICATION = (() => {
     awardXP,
     trackStat,
     onBlockUsed,
+    resetMission,
+    resetAllMissions,
     checkBadges,
     getState: () => ({ ...state }),
     getLevel: () => state.level,

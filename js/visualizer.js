@@ -9,7 +9,6 @@ window.NB = window.NB || {};
 NB.VISUALIZER = (() => {
 
   let activeChart = null;
-  let confettiInterval = null;
 
   // ── Console Output ─────────────────────────────────────────────────────────
   function log(msg, type = 'info') {
@@ -434,23 +433,6 @@ NB.VISUALIZER = (() => {
     showVisualization(html);
   }
 
-  // ── Celebrate ─────────────────────────────────────────────────────
-  // A calm "well done" card in the Stage: a check mark and one line.
-  function celebrate() {
-    clearStage();
-    const viz = document.getElementById('stage-visualization');
-    if (!viz) return;
-    viz.classList.remove('hidden');
-    viz.innerHTML = `<div class="celebrate-card">
-      <div class="celebrate-check" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 14.5L12 19.5L21 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </div>
-      <div class="celebrate-title">Nice work!</div>
-      <div class="celebrate-sub">Your program ran all the way through.</div>
-    </div>`;
-    setCharacterEmotion('excited');
-  }
-
   // ── Image Display (CORS-safe, data-URL based) ──────────────────────────────
   // Main function: renders any src (data-URL or remote) with error fallback
   function showImageFromDataURL(src, caption) {
@@ -832,7 +814,7 @@ NB.VISUALIZER = (() => {
     showDatasetPreview, showBarChart, showLineChart,
     showScatterPlot, showPredictionCard, showConfusionMatrix,
     showSentimentResult, showWordFrequency, showTokens,
-    showModelSummary, showRLGrid, celebrate,
+    showModelSummary, showRLGrid,
     // Vision display — CORS-safe
     showImage: showImageFromDataURL,  // keep old name working
     showImageFromDataURL,

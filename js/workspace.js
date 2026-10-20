@@ -247,20 +247,12 @@ NB.WORKSPACE = (() => {
   function renderPaletteBlock(block, color) {
     const labelHtml = renderLabelHtml(block.label, {}, true);
     const catDef = NB.getCategoryDef(block.category);
-    // Extract a short description from the tooltip (first sentence, max 60 chars)
-    const shortDesc = block.tooltip
-      ? block.tooltip
-          .replace(/^[^a-zA-Z0-9(]*/, "")
-          .split(/[.!?]/)[0]
-          .slice(0, 65)
-      : "";
     return `
       <div class="palette-block block-shape-${block.shape}" data-block-id="${block.id}"
         style="--block-color:${color || catDef?.color};--block-dark:${catDef?.dark};">
         <div class="block-inner ${block.shape === "hat" ? "hat-shape" : block.shape === "reporter" ? "reporter-shape" : block.shape === "cap" ? "cap-shape" : ""}">
           ${labelHtml}
         </div>
-        ${shortDesc ? `<div class="block-desc">${shortDesc}</div>` : ""}
       </div>
     `;
   }

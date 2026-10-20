@@ -129,8 +129,15 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // ── "All missions" inspector link ──────────────────────────────────────────
+  // ── "All missions" & "Reset mission" inspector links ──────────────────────
   document.getElementById('inspector-all-missions-btn')?.addEventListener('click', () => { location.hash = 'dashboard'; });
+  document.getElementById('inspector-reset-mission-btn')?.addEventListener('click', () => {
+    const active = NB.GAMIFICATION.getActiveMission();
+    if (active) {
+      NB.GAMIFICATION.resetMission(active.id);
+      NB.VISUALIZER.log(`Mission "${active.name}" progress reset.`, 'info');
+    }
+  });
 
   // ── Modal Close Wiring ─────────────────────────────────────────────────────
   document.querySelectorAll('.modal-close').forEach(btn => {
@@ -168,6 +175,10 @@ window.addEventListener('DOMContentLoaded', () => {
     updateInspectorMission();
     showToast(`Mission complete: ${mission.name} (+${mission.xpReward} XP)`);
     NB.VISUALIZER.log(`Mission complete: "${mission.name}" +${mission.xpReward} XP`, 'success');
+  });
+
+  NB.EVENTS.on('mission_reset', () => {
+    updateInspectorMission();
   });
 
   NB.EVENTS.on('mission_changed', updateInspectorMission);

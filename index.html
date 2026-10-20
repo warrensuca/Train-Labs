@@ -20,7 +20,7 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=21" />
+    <link rel="stylesheet" href="style.css?v=25" />
   </head>
   <body>
 
@@ -199,10 +199,15 @@
               <!-- Injected by app.js -->
             </div>
 
-            <button id="inspector-all-missions-btn" class="inspector-link-btn">
-              All missions
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 6H9.5M6.5 3L9.5 6L6.5 9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <button id="inspector-all-missions-btn" class="inspector-link-btn">
+                All missions
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 6H9.5M6.5 3L9.5 6L6.5 9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="inspector-reset-mission-btn" class="inspector-link-btn" title="Reset current mission progress">
+                Reset mission
+              </button>
+            </div>
           </div>
 
         </div>
@@ -388,17 +393,17 @@
     </div>
 
     <!-- Scripts (order matters) -->
-    <script src="js/mode.js?v=21"></script>
-    <script src="js/blocks.js?v=21"></script>
-    <script src="js/explanations.js?v=21"></script>
-    <script src="js/cards.js?v=21"></script>
-    <script src="js/gamification.js?v=21"></script>
-    <script src="js/visualizer.js?v=21"></script>
-    <script src="js/executor.js?v=21"></script>
-    <script src="js/workspace.js?v=21"></script>
-    <script src="js/auth.js?v=21"></script>
-    <script src="js/dashboard.js?v=21"></script>
-    <script src="js/app.js?v=21"></script>
+    <script src="js/mode.js?v=25"></script>
+    <script src="js/blocks.js?v=25"></script>
+    <script src="js/explanations.js?v=25"></script>
+    <script src="js/cards.js?v=25"></script>
+    <script src="js/gamification.js?v=25"></script>
+    <script src="js/visualizer.js?v=25"></script>
+    <script src="js/executor.js?v=25"></script>
+    <script src="js/workspace.js?v=25"></script>
+    <script src="js/auth.js?v=25"></script>
+    <script src="js/dashboard.js?v=25"></script>
+    <script src="js/app.js?v=25"></script>
   </body>
 </html>
 

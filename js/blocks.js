@@ -980,16 +980,6 @@ NB.BLOCKS = [
     level: 2,
   },
   {
-    id: "celebrate",
-    category: "output",
-    shape: "stack",
-    label: ["🎉  celebrate!"],
-    tooltip:
-      "🥳 Shows a \"Nice work!\" card on the Stage. Put it inside \"if accuracy\" to celebrate only good results.",
-    xp: 5,
-    level: 1,
-  },
-  {
     id: "show_result_card",
     category: "output",
     shape: "stack",

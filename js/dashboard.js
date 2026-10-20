@@ -56,6 +56,7 @@ NB.DASHBOARD = (() => {
           <div class="dash-row-desc">${esc(m.description)}</div>
         </div>
         <span class="dash-steps">${done}/${total}</span>
+        ${done > 0 || m.completed ? `<button class="dash-reset" data-reset="${m.id}" title="Start ${esc(m.name)} over">Reset</button>` : ""}
         ${action}
       </li>`;
   }
@@ -181,6 +182,15 @@ NB.DASHBOARD = (() => {
         </section>
       </div>`;
 
+    // Reset a single mission's progress (from the collaborator's reset feature)
+    root.querySelectorAll("[data-reset]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        NB.GAMIFICATION.resetMission(btn.dataset.reset);
+        render();
+      });
+    });
+
     // The whole row opens a mission, not just its button
     root.querySelectorAll("[data-open]").forEach((el) => {
       el.addEventListener("click", (e) => {
@@ -246,7 +256,7 @@ NB.DASHBOARD = (() => {
     });
     syncFromHash();
     // Keep the page current if progress changes while it is open
-    ["xp_changed", "badge_earned", "mission_complete", "mission_changed", "run_complete"].forEach((ev) =>
+    ["xp_changed", "badge_earned", "mission_complete", "mission_changed", "mission_reset", "run_complete"].forEach((ev) =>
       NB.EVENTS.on(ev, () => {
         if (view === "dashboard") render();
       }),

@@ -639,13 +639,6 @@ NB.EXPLANATIONS = {
     when: "After a prediction or image classification. High confidence doesn't mean correct: models can be confidently wrong.",
     visual: "predict",
   },
-  celebrate: {
-    title: "Celebrate",
-    what: "Shows a \u201cNice work!\u201d card on the Stage.",
-    why: "Marking success makes experiments fun — and pairs nicely with an “if accuracy” check.",
-    when: "Inside “if accuracy” so you only celebrate results that are actually good.",
-    visual: "chart",
-  },
   clear_stage: {
     title: "Clear Stage",
     what: "Removes everything from the Stage panel.",
