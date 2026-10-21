@@ -27,7 +27,6 @@ window.addEventListener('DOMContentLoaded', () => {
   safely('workspace', () => NB.WORKSPACE.init());
   safely('auth', () => NB.AUTH?.init());
   safely('cards', () => NB.CARDS?.init());
-  safely('character', () => NB.VISUALIZER.setCharacterEmotion('idle'));
 
   // Initial UI render
   safely('mission panel', updateInspectorMission);
@@ -82,7 +81,6 @@ window.addEventListener('DOMContentLoaded', () => {
     NB.VISUALIZER.clearStage();
     NB.VISUALIZER.clearConsole();
     NB.VISUALIZER.log('Reset. Workspace is ready to run.', 'info');
-    NB.VISUALIZER.setCharacterEmotion('idle');
     NB.EVENTS.emit('run_complete');
   });
 

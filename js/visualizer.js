@@ -55,12 +55,6 @@ NB.VISUALIZER = (() => {
     NB.switchInspectorTab?.('stage');
   }
 
-  // ── Character Emotions (no-op, robot removed) ──────────────────────────────
-  function setCharacterEmotion() {}
-
-  // Training overlay visual cue removed per request
-  function showTrainingOverlay() {}
-
   // ── Dataset Preview Table (Modern & Clean) ─────────────────────────────────
   function showDatasetPreview(dataset) {
     if (!dataset || !dataset.data || !dataset.headers) {
@@ -317,7 +311,6 @@ NB.VISUALIZER = (() => {
         animation: { duration: 600 }
       }
     });
-    setCharacterEmotion('excited');
   }
 
   // ── Prediction Result Card ────────────────────────────────────────────────
@@ -342,7 +335,6 @@ NB.VISUALIZER = (() => {
         ${confPct != null ? `<div class="pred-confidence"><div class="conf-bar-bg"><div class="conf-bar" style="width:${confPct}%"></div></div><span>${confPct}% confident</span></div>` : ''}
         ${probsHtml}
       </div>`);
-    setCharacterEmotion('excited');
   }
 
   // ── Confusion Matrix ──────────────────────────────────────────────────────
@@ -377,7 +369,6 @@ NB.VISUALIZER = (() => {
         </div>
         <div class="sent-score">Confidence: ${pct}%</div>
       </div>`);
-    setCharacterEmotion(sentiment === 'positive' ? 'happy' : sentiment === 'negative' ? 'sad' : 'thinking');
   }
 
   // ── Word Frequency Chart ───────────────────────────────────────────────────
@@ -450,7 +441,6 @@ NB.VISUALIZER = (() => {
         </div>
         ${caption ? `<div class="img-caption">${caption}</div>` : ''}
       </div>`;
-    setCharacterEmotion('happy');
   }
 
   // For URLs from the internet — tries to load, shows friendly fallback on error
@@ -472,7 +462,6 @@ NB.VISUALIZER = (() => {
         </div>
         ${caption ? `<div class="img-caption">${caption}</div>` : ''}
       </div>`;
-    setCharacterEmotion('happy');
   }
 
   // Applies a CSS filter to a data-URL image (always works since it's already loaded)
@@ -563,7 +552,6 @@ NB.VISUALIZER = (() => {
     cap.innerHTML = `🔍 Found <strong>${detections.length}</strong> object(s) detected`;
     wrap.appendChild(cap);
     viz.appendChild(wrap);
-    setCharacterEmotion('excited');
   }
 
   // ── Class Distribution Chart ───────────────────────────────────────────────
@@ -600,7 +588,6 @@ NB.VISUALIZER = (() => {
         </div>
         <div class="acc-grade" style="color:${color}">${grade}</div>
       </div>`);
-    setCharacterEmotion(pct >= 75 ? 'happy' : pct >= 50 ? 'thinking' : 'sad');
   }
 
   // ── Regression Line Chart ──────────────────────────────────────────────────
@@ -692,7 +679,6 @@ NB.VISUALIZER = (() => {
         animation: { duration: 700 },
       },
     });
-    setCharacterEmotion('happy');
   }
 
   // ── ROC Curve ──────────────────────────────────────────────────────────────
@@ -767,7 +753,6 @@ NB.VISUALIZER = (() => {
         animation: { duration: 800 },
       },
     });
-    setCharacterEmotion(auc >= 0.8 ? 'excited' : 'thinking');
   }
 
   // ── Correlation Heatmap ────────────────────────────────────────────────────
@@ -804,13 +789,11 @@ NB.VISUALIZER = (() => {
         </div>
       </div>`;
     showVisualization(html);
-    setCharacterEmotion('thinking');
   }
 
   return {
     log, clearConsole,
     clearStage, showMessage, showVisualization,
-    setCharacterEmotion, showTrainingOverlay,
     showDatasetPreview, showBarChart, showLineChart,
     showScatterPlot, showPredictionCard, showConfusionMatrix,
     showSentimentResult, showWordFrequency, showTokens,
