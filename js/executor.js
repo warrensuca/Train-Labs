@@ -1252,7 +1252,6 @@ NB.EXECUTOR = (() => {
           `✅ Loaded "${displayName}" — ${ds.data.length} rows, ${ds.headers.length} cols`,
           "success",
         );
-        V.setCharacterEmotion("happy");
         G.trackStat("datasets_loaded");
         break;
       }
@@ -1427,7 +1426,6 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Load and split a dataset first!", "warn");
           break;
         }
-        V.setCharacterEmotion("working");
         if (mdl.type === "kmeans") {
           const X = rows.map((r) => r.slice(0, -1).map(Number));
           V.log(
@@ -1510,7 +1508,6 @@ NB.EXECUTOR = (() => {
             V.log(`✅ Training complete for "${inp.model}"!`, "success");
           }
         }
-        V.setCharacterEmotion("happy");
         G.trackStat("models_trained");
         break;
       }
@@ -1800,7 +1797,6 @@ NB.EXECUTOR = (() => {
             `✅ Training complete! Final loss: ${finalLoss}, accuracy: ${(finalAcc * 100).toFixed(1)}%`,
             "success",
           );
-          V.setCharacterEmotion("excited");
           G.trackStat("nn_trained");
           G.awardXP(30, "Neural network trained");
         } catch (err) {
@@ -1920,7 +1916,6 @@ NB.EXECUTOR = (() => {
           break;
         }
         V.log(`🏷️ Classifying image with ${inp.model}...`, "info");
-        V.setCharacterEmotion("thinking");
         await sleep(600);
         // Simulated MobileNet results for demo
         const imgResults = {
@@ -1947,7 +1942,6 @@ NB.EXECUTOR = (() => {
           `✅ Classified as: "${res.label}" (${Math.round(res.conf * 100)}% confident)`,
           "success",
         );
-        V.setCharacterEmotion("happy");
         G.trackStat("images_classified");
         break;
       }
@@ -1957,7 +1951,6 @@ NB.EXECUTOR = (() => {
           break;
         }
         V.log(`🔍 Running COCO-SSD object detection...`, "info");
-        V.setCharacterEmotion("thinking");
         await sleep(800);
         // Smart simulated detections based on image label
         const detMap = {
@@ -2020,7 +2013,6 @@ NB.EXECUTOR = (() => {
 
       // ── NLP ──
       case "analyze_sentiment": {
-        V.setCharacterEmotion("thinking");
         await sleep(300);
         const result = analyzeSentiment(inp.text);
         V.showSentimentResult(inp.text, result.sentiment, result.score);
@@ -2135,7 +2127,6 @@ NB.EXECUTOR = (() => {
           `🏃 Training "${inp.agent || "agent"}" for ${inp.episodes} episodes...`,
           "info",
         );
-        V.setCharacterEmotion("working");
         await sleep(200);
 
         // Simulate training in chunks to not block UI
@@ -2157,7 +2148,6 @@ NB.EXECUTOR = (() => {
           plotRewards,
           "Reward per Episode",
         );
-        V.setCharacterEmotion("happy");
         G.trackStat("agents_trained");
         G.awardXP(35, "RL agent trained");
         break;
@@ -2194,7 +2184,6 @@ NB.EXECUTOR = (() => {
             path.slice(0, i),
           );
         }
-        if (!ctx.stopped) V.setCharacterEmotion("excited");
         break;
       }
 
@@ -2369,7 +2358,6 @@ NB.EXECUTOR = (() => {
     runCtx = createContext();
     V.clearConsole();
     V.log("🚀 Program started!", "success");
-    V.setCharacterEmotion("thinking");
     G.trackStat("run_count");
     G.awardXP(5, "Ran a program");
 
@@ -2389,7 +2377,6 @@ NB.EXECUTOR = (() => {
       failed = true;
       console.error(err);
       V.log(`❌ Something went wrong: ${err?.message || err}`, "error");
-      V.setCharacterEmotion("idle");
     }
 
     document
@@ -2401,7 +2388,6 @@ NB.EXECUTOR = (() => {
     }
     if (!runCtx.stopped && !failed) {
       V.log("✅ Program finished!", "success");
-      V.setCharacterEmotion("happy");
     }
     NB.EVENTS.emit("run_complete");
   }
@@ -2411,7 +2397,6 @@ NB.EXECUTOR = (() => {
     document
       .querySelectorAll(".workspace-block")
       .forEach((el) => el.classList.remove("executing"));
-    V.setCharacterEmotion("idle");
   }
 
   return { run, stop };
