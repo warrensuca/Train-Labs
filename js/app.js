@@ -242,6 +242,12 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (title)   title.textContent   = active.name;
     if (desc)    desc.textContent    = active.description;
+    // A kid-sized comparison for the idea behind this mission
+    const analogy = document.getElementById('inspector-mission-analogy');
+    if (analogy) {
+      analogy.classList.toggle('hidden', !active.analogy);
+      document.getElementById('inspector-mission-analogy-text').textContent = active.analogy || '';
+    }
     if (pctEl)   pctEl.textContent   = `${pct}%`;
     if (barFill) barFill.style.width = `${pct}%`;
     if (counter) counter.textContent = `${completedSteps} / ${total}`;

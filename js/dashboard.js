@@ -106,6 +106,7 @@ NB.DASHBOARD = (() => {
           <div class="dash-next-main">
             <div class="dash-eyebrow">Up next</div>
             <h2 class="dash-next-title">${esc(active.name)}</h2>
+            ${active.analogy ? `<p class="dash-next-analogy">${esc(active.analogy)}</p>` : ""}
             <p class="dash-row-desc">${next ? `Next step: ${esc(next.desc)}` : esc(active.description)}</p>
             <div class="dash-next-progress">
               <div class="dash-bar"><div style="width:${Math.round((done / total) * 100)}%"></div></div>
