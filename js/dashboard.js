@@ -1,13 +1,38 @@
 "use strict";
 // ============================================================================
 // Train Labs — Dashboard
-// One page for progress: level and XP, every mission by section, badges.
+// One page for progress: 3 main cards (Level/XP, Missions, Badges),
+// GitHub-style activity waffleplot, Up Next, Missions by section, and Badges.
 // ============================================================================
 
 window.NB = window.NB || {};
 
 NB.DASHBOARD = (() => {
   let view = "workspace";
+  let waffleMetric = "missions"; // "missions" | "badges" | "runs"
+
+  const METRIC_META = {
+    missions: {
+      label: "Missions Completed",
+      singular: "mission completed",
+      plural: "missions completed",
+      thresholds: [1, 2, 3, 4],
+    },
+    badges: {
+      label: "Badges Earned",
+      singular: "badge earned",
+      plural: "badges earned",
+      thresholds: [1, 2, 3, 4],
+    },
+    runs: {
+      label: "Programs Run",
+      singular: "program run",
+      plural: "programs run",
+      thresholds: [1, 3, 6, 10],
+    },
+  };
+
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function esc(value) {
     return String(value ?? "")
@@ -20,6 +45,7 @@ NB.DASHBOARD = (() => {
   // ── Rendering ──────────────────────────────────────────────────────────────
   const CHECK = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 6.2L5 8.7L9.5 3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const ARROW = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7H11M7.5 3.5L11 7L7.5 10.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const DOWN_ARROW = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3V11M3.5 7.5L7 11L10.5 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   // Circle that fills up as you earn XP toward the next level
   function levelRing(level, pct) {
@@ -35,8 +61,153 @@ NB.DASHBOARD = (() => {
       </div>`;
   }
 
-  function stat(value, label) {
-    return `<div class="dash-stat"><strong>${value}</strong><span>${label}</span></div>`;
+  function formatDateKey(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function formatReadableDate(d) {
+    return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  }
+
+  function getIntensityLevel(count, thresholds) {
+    if (!count || count <= 0) return 0;
+    if (count >= thresholds[3]) return 4;
+    if (count >= thresholds[2]) return 3;
+    if (count >= thresholds[1]) return 2;
+    return 1;
+  }
+
+  function renderWafflePlot(dailyActivity, metricKey) {
+    const meta = METRIC_META[metricKey] || METRIC_META.missions;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Build 53 weeks (Sunday-aligned start -> Saturday end of current week)
+    const numWeeks = 53;
+    const endOfWeek = new Date(today);
+    endOfWeek.setDate(today.getDate() + (6 - today.getDay()));
+
+    const startDate = new Date(endOfWeek);
+    startDate.setDate(endOfWeek.getDate() - numWeeks * 7 + 1);
+
+    const weeks = [];
+    const monthLabels = [];
+    let lastMonth = -1;
+    let totalYearCount = 0;
+
+    const cursor = new Date(startDate);
+    for (let w = 0; w < numWeeks; w++) {
+      const days = [];
+      let weekMonthLabel = "";
+      for (let d = 0; d < 7; d++) {
+        const cellDate = new Date(cursor);
+        const isFuture = cellDate > today;
+        const key = formatDateKey(cellDate);
+        const dayRecord = dailyActivity[key];
+        const count = !isFuture && dayRecord ? (dayRecord[metricKey] || 0) : 0;
+        if (!isFuture) totalYearCount += count;
+
+        if (d === 0) {
+          const m = cellDate.getMonth();
+          if (m !== lastMonth) {
+            if (w > 0 || cellDate.getDate() <= 14) {
+              weekMonthLabel = MONTHS[m];
+            }
+            lastMonth = m;
+          }
+        }
+
+        const level = isFuture ? -1 : getIntensityLevel(count, meta.thresholds);
+        const unit = count === 1 ? meta.singular : meta.plural;
+        const tooltip = isFuture
+          ? ""
+          : `${count > 0 ? count : "No"} ${unit} on ${formatReadableDate(cellDate)}`;
+
+        days.push({
+          key,
+          count,
+          level,
+          isFuture,
+          tooltip,
+        });
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      weeks.push(days);
+      monthLabels.push(weekMonthLabel);
+    }
+
+    const totalUnit = totalYearCount === 1 ? meta.singular : meta.plural;
+
+    return `
+      <section class="dash-waffle-card" aria-label="Activity contribution graph">
+        <div class="dash-waffle-header">
+          <div class="dash-waffle-title-wrap">
+            <div class="dash-eyebrow">Activity</div>
+            <div class="dash-waffle-summary">
+              <strong>${totalYearCount}</strong> ${esc(totalUnit)} in the last year
+            </div>
+          </div>
+          <label class="dash-waffle-control">
+            <span class="dash-waffle-control-label">Metric</span>
+            <select id="dash-waffle-metric" class="dash-waffle-select" aria-label="Choose waffleplot metric">
+              <option value="missions" ${metricKey === "missions" ? "selected" : ""}>Missions Completed</option>
+              <option value="badges" ${metricKey === "badges" ? "selected" : ""}>Badges Earned</option>
+              <option value="runs" ${metricKey === "runs" ? "selected" : ""}>Programs Run</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="dash-waffle-scroll">
+          <div class="dash-waffle-board">
+            <div class="dash-waffle-months" style="grid-template-columns: repeat(${numWeeks}, 12px);">
+              ${monthLabels.map((lbl) => `<span class="dash-waffle-month">${esc(lbl)}</span>`).join("")}
+            </div>
+            <div class="dash-waffle-body">
+              <div class="dash-waffle-days" aria-hidden="true">
+                <span></span>
+                <span>Mon</span>
+                <span></span>
+                <span>Wed</span>
+                <span></span>
+                <span>Fri</span>
+                <span></span>
+              </div>
+              <div class="dash-waffle-grid" style="grid-template-columns: repeat(${numWeeks}, 12px);">
+                ${weeks
+                  .map(
+                    (week) => `
+                  <div class="dash-waffle-col">
+                    ${week
+                      .map((day) =>
+                        day.isFuture
+                          ? `<span class="waffle-cell future" aria-hidden="true"></span>`
+                          : `<span class="waffle-cell level-${day.level}" data-level="${day.level}" data-tooltip="${esc(day.tooltip)}" title="${esc(day.tooltip)}"></span>`
+                      )
+                      .join("")}
+                  </div>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-waffle-footer">
+          <span id="dash-waffle-hover-info" class="dash-waffle-hover-info">Hover over a square to inspect daily activity</span>
+          <div class="dash-waffle-legend" aria-label="Activity intensity legend">
+            <span>Less</span>
+            <span class="waffle-cell level-0"></span>
+            <span class="waffle-cell level-1"></span>
+            <span class="waffle-cell level-2"></span>
+            <span class="waffle-cell level-3"></span>
+            <span class="waffle-cell level-4"></span>
+            <span>More</span>
+          </div>
+        </div>
+      </section>`;
   }
 
   function missionRow(m, number, activeId) {
@@ -83,9 +254,12 @@ NB.DASHBOARD = (() => {
     const active = G.getActiveMission();
     const level = G.getLevel();
     const xp = G.getXPProgress();
+    const dailyActivity = G.getDailyActivity ? G.getDailyActivity() : {};
     const maxed = !Number.isFinite(xp.needed);
     const missionsDone = missions.filter((m) => m.completed).length;
     const badgesDone = badges.filter((b) => b.earned).length;
+    const missionsPct = Math.round((missionsDone / Math.max(1, missions.length)) * 100);
+    const badgesPct = Math.round((badgesDone / Math.max(1, badges.length)) * 100);
 
     // Group missions by section, keeping course order and a running number
     const sections = [];
@@ -128,26 +302,52 @@ NB.DASHBOARD = (() => {
 
     root.innerHTML = `
       <div class="dash">
-        <section class="dash-summary">
-          ${levelRing(level, maxed ? 100 : xp.pct)}
-          <div class="dash-level">
-            <div class="dash-eyebrow">Total experience</div>
-            <div class="dash-level-xp"><strong>${state.xp}</strong><span>XP</span></div>
-            <div class="dash-xp-next">${maxed
-              ? "You reached the top level!"
-              : `<span class="dash-xp-chip">${xp.needed - xp.current} XP</span> to reach Level ${level + 1}`}</div>
+        <section class="dash-cards" aria-label="Progress overview">
+          <!-- Card 1: Level & XP -->
+          <div class="dash-main-card dash-level-card">
+            ${levelRing(level, maxed ? 100 : xp.pct)}
+            <div class="dash-level">
+              <div class="dash-eyebrow">Total experience</div>
+              <div class="dash-level-xp"><strong>${state.xp}</strong><span>XP</span></div>
+              <div class="dash-xp-next">${maxed
+                ? "You reached the top level!"
+                : `<span class="dash-xp-chip">${xp.needed - xp.current} XP</span> to Level ${level + 1}`}</div>
+            </div>
           </div>
-          <div class="dash-stats">
-            ${stat(`${missionsDone}<small>/${missions.length}</small>`, "missions")}
-            ${stat(`${badgesDone}<small>/${badges.length}</small>`, "badges")}
-            ${stat(state.stats.run_count || 0, "programs run")}
-          </div>
+
+          <!-- Card 2: Completed Missions (# / 15) -> routes to Missions heading -->
+          <button type="button" class="dash-main-card dash-nav-card" data-scroll-to="dash-missions-heading">
+            <div class="dash-card-top">
+              <span class="dash-eyebrow">Completed Missions</span>
+              <span class="dash-card-jump" aria-hidden="true">${DOWN_ARROW}</span>
+            </div>
+            <div class="dash-card-metric">
+              <strong>${missionsDone}</strong><span>/ ${missions.length}</span>
+            </div>
+            <div class="dash-bar"><div style="width:${missionsPct}%"></div></div>
+            
+          </button>
+
+          <!-- Card 3: Badges (# / 12) -> routes to Badges heading -->
+          <button type="button" class="dash-main-card dash-nav-card" data-scroll-to="dash-badges-heading">
+            <div class="dash-card-top">
+              <span class="dash-eyebrow">Badges Earned</span>
+              <span class="dash-card-jump" aria-hidden="true">${DOWN_ARROW}</span>
+            </div>
+            <div class="dash-card-metric">
+              <strong>${badgesDone}</strong><span>/ ${badges.length}</span>
+            </div>
+            <div class="dash-bar"><div style="width:${badgesPct}%"></div></div>
+            
+          </button>
         </section>
+
+        ${renderWafflePlot(dailyActivity, waffleMetric)}
 
         ${upNext}
 
-        <section>
-          <h2 class="dash-h">Missions</h2>
+        <section id="dash-missions-section">
+          <h2 id="dash-missions-heading" class="dash-h">Missions</h2>
           ${sections
             .map((sec) => {
               const doneCount = sec.missions.filter(({ m }) => m.completed).length;
@@ -164,8 +364,8 @@ NB.DASHBOARD = (() => {
             .join("")}
         </section>
 
-        <section>
-          <h2 class="dash-h">Badges</h2>
+        <section id="dash-badges-section">
+          <h2 id="dash-badges-heading" class="dash-h">Badges</h2>
           <ul class="dash-badges">
             ${badges
               .map(
@@ -183,7 +383,45 @@ NB.DASHBOARD = (() => {
         </section>
       </div>`;
 
-    // Reset a single mission's progress (from the collaborator's reset feature)
+    // Route cards to headings in the dashboard
+    root.querySelectorAll("[data-scroll-to]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const targetId = card.dataset.scrollTo;
+        const targetEl = document.getElementById(targetId);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          targetEl.classList.remove("dash-h-flash");
+          void targetEl.offsetWidth;
+          targetEl.classList.add("dash-h-flash");
+        }
+      });
+    });
+
+    // Waffleplot metric dropdown
+    const metricSelect = root.querySelector("#dash-waffle-metric");
+    if (metricSelect) {
+      metricSelect.addEventListener("change", (e) => {
+        waffleMetric = e.target.value;
+        const scrollTop = root.scrollTop;
+        render();
+        root.scrollTop = scrollTop;
+      });
+    }
+
+    // Waffleplot square hover readout
+    const hoverInfo = root.querySelector("#dash-waffle-hover-info");
+    if (hoverInfo) {
+      root.querySelectorAll(".waffle-cell[data-tooltip]").forEach((cell) => {
+        cell.addEventListener("mouseenter", () => {
+          if (cell.dataset.tooltip) hoverInfo.textContent = cell.dataset.tooltip;
+        });
+        cell.addEventListener("mouseleave", () => {
+          hoverInfo.textContent = "Hover over a square to inspect daily activity";
+        });
+      });
+    }
+
+    // Reset a single mission's progress
     root.querySelectorAll("[data-reset]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -210,10 +448,6 @@ NB.DASHBOARD = (() => {
   }
 
   // ── View switching ─────────────────────────────────────────────────────────
-  // Three pages share the top bar:
-  //   workspace  → the canvas in guided (studio) mode, URL "#"
-  //   playground → the canvas with no missions, URL "#playground"
-  //   dashboard  → progress, URL "#dashboard"
   const HASHES = { workspace: "", playground: "#playground", dashboard: "#dashboard" };
 
   function show(name) {
@@ -229,7 +463,6 @@ NB.DASHBOARD = (() => {
       if (on) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    // Keep the address bar in step so reload and back/forward land here
     const want = HASHES[view];
     if ((location.hash || "") !== want && !(want === "" && location.hash === "#")) {
       history.replaceState(null, "", want || location.pathname + location.search);
@@ -250,13 +483,10 @@ NB.DASHBOARD = (() => {
     if (ready) return;
     ready = true;
     window.addEventListener("hashchange", syncFromHash);
-    // Switch on click too, so the page changes even when the hash is already
-    // "#dashboard" and no hashchange fires
     document.querySelectorAll(".view-nav-link").forEach((a) => {
       a.addEventListener("click", () => show(a.dataset.view));
     });
     syncFromHash();
-    // Keep the page current if progress changes while it is open
     ["xp_changed", "badge_earned", "mission_complete", "mission_changed", "mission_reset", "run_complete"].forEach((ev) =>
       NB.EVENTS.on(ev, () => {
         if (view === "dashboard") render();
@@ -267,9 +497,6 @@ NB.DASHBOARD = (() => {
   return { init, show, render, openMission };
 })();
 
-// Set up on its own so a failure elsewhere in app start-up cannot leave the
-// Dashboard link dead.
-// It waits one tick so app.js has loaded the saved progress first.
 window.addEventListener("DOMContentLoaded", () => {
   setTimeout(() => {
     try {

@@ -285,6 +285,7 @@ NB.GAMIFICATION = (() => {
     completedMissions: [],
     missionProgress: {}, // missionId -> array of completed step indices
     activeMissionId: null, // the mission the student picked; null = next unfinished
+    dailyActivity: {}, // "YYYY-MM-DD" -> { missions: 0, badges: 0, runs: 0 }
     stats: {
       run_count: 0,
       blocks_used: 0,
@@ -298,6 +299,52 @@ NB.GAMIFICATION = (() => {
       quick_pipeline: 0,
     }
   };
+
+  function todayKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function recordDaily(metric, delta = 1) {
+    if (!state.dailyActivity || typeof state.dailyActivity !== 'object') {
+      state.dailyActivity = {};
+    }
+    const key = todayKey();
+    if (!state.dailyActivity[key]) {
+      state.dailyActivity[key] = { missions: 0, badges: 0, runs: 0 };
+    }
+    state.dailyActivity[key][metric] = Math.max(
+      0,
+      (state.dailyActivity[key][metric] || 0) + delta
+    );
+  }
+
+  function syncDailyActivityTotals() {
+    if (!state.dailyActivity || typeof state.dailyActivity !== 'object') {
+      state.dailyActivity = {};
+    }
+    let sumMissions = 0, sumBadges = 0, sumRuns = 0;
+    Object.values(state.dailyActivity).forEach((entry) => {
+      sumMissions += entry?.missions || 0;
+      sumBadges += entry?.badges || 0;
+      sumRuns += entry?.runs || 0;
+    });
+    const key = todayKey();
+    if (!state.dailyActivity[key]) {
+      state.dailyActivity[key] = { missions: 0, badges: 0, runs: 0 };
+    }
+    if (state.completedMissions.length > sumMissions) {
+      state.dailyActivity[key].missions += state.completedMissions.length - sumMissions;
+    }
+    if (state.earnedBadges.length > sumBadges) {
+      state.dailyActivity[key].badges += state.earnedBadges.length - sumBadges;
+    }
+    if ((state.stats.run_count || 0) > sumRuns) {
+      state.dailyActivity[key].runs += (state.stats.run_count || 0) - sumRuns;
+    }
+  }
 
   // ── Persistence ───────────────────────────────────────────────────────────
   function save() {
@@ -314,11 +361,13 @@ NB.GAMIFICATION = (() => {
         if (!Array.isArray(state.completedMissions)) state.completedMissions = [];
         if (!Array.isArray(state.earnedBadges)) state.earnedBadges = [];
         if (!state.missionProgress || typeof state.missionProgress !== 'object') state.missionProgress = {};
+        if (!state.dailyActivity || typeof state.dailyActivity !== 'object') state.dailyActivity = {};
         // Re-init mission progress if missing
         MISSIONS.forEach(m => {
           if (!state.missionProgress[m.id]) state.missionProgress[m.id] = [];
         });
       }
+      syncDailyActivityTotals();
     } catch(e) { console.warn('Could not load save:', e); }
   }
 
@@ -361,6 +410,9 @@ NB.GAMIFICATION = (() => {
     } else {
       state.stats[statName] += value;
     }
+    if (statName === 'run_count') {
+      recordDaily('runs', value);
+    }
     checkBadges();
     save();
   }
@@ -381,6 +433,7 @@ NB.GAMIFICATION = (() => {
 
       if (earned) {
         state.earnedBadges.push(badge.id);
+        recordDaily('badges', 1);
         NB.EVENTS.emit('badge_earned', badge);
         save();
       }
@@ -428,6 +481,7 @@ NB.GAMIFICATION = (() => {
       });
       if (progress.length >= mission.steps.length && !state.completedMissions.includes(mission.id)) {
         state.completedMissions.push(mission.id);
+        recordDaily('missions', 1);
         if (state.activeMissionId === mission.id) state.activeMissionId = null;
         awardXP(mission.xpReward, `Mission: ${mission.name}`);
         NB.EVENTS.emit('mission_complete', mission);
@@ -451,8 +505,10 @@ NB.GAMIFICATION = (() => {
   function resetMission(missionId) {
     if (!missionId) missionId = (getActiveMission() || MISSIONS[0])?.id;
     if (!missionId) return;
+    const wasCompleted = state.completedMissions.includes(missionId);
     state.missionProgress[missionId] = [];
     state.completedMissions = state.completedMissions.filter(id => id !== missionId);
+    if (wasCompleted) recordDaily('missions', -1);
     save();
     NB.EVENTS.emit('mission_reset', { missionId });
   }
@@ -501,6 +557,10 @@ NB.GAMIFICATION = (() => {
     setActiveMission,
     getXPForNextLevel: () => getXPForNextLevel(state.level),
     getBadges: () => BADGES.map(b => ({ ...b, earned: state.earnedBadges.includes(b.id) })),
+    getDailyActivity() {
+      syncDailyActivityTotals();
+      return { ...state.dailyActivity };
+    },
     MISSIONS,
     BADGES,
     XP_PER_LEVEL,
