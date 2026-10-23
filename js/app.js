@@ -58,8 +58,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const stacks = NB.WORKSPACE.getStacks();
     if (stacks.length === 0 || stacks.every(s => s.length === 0)) {
-      NB.VISUALIZER.log('No blocks in workspace. Add blocks from the palette to get started.', 'warn');
-      NB.VISUALIZER.showMessage('Select a block from the palette to begin building.');
+      NB.VISUALIZER.log('There are no blocks to run yet. Drag some from the palette to get started.', 'warn');
       isRunning = false;
       runBtn.disabled  = false;
       stopBtn.disabled = true;
@@ -155,7 +154,7 @@ window.addEventListener('DOMContentLoaded', () => {
   NB.EVENTS.on('levelup', ({ level }) => {
     updateXPDisplay();
     showToast(`Level up! You are now level ${level}.`);
-    NB.VISUALIZER.log(`Level Up — you are now Level ${level}.`, 'success');
+    NB.VISUALIZER.log(`Level up! You are now level ${level}.`, 'success');
   });
 
   NB.EVENTS.on('badge_earned', (badge) => {
@@ -166,7 +165,7 @@ window.addEventListener('DOMContentLoaded', () => {
   NB.EVENTS.on('mission_step', ({ mission, stepIdx }) => {
     updateInspectorMission();
     const step = mission.steps[stepIdx];
-    if (step) NB.VISUALIZER.log(`Task complete — "${step.desc}"`, 'success');
+    if (step) NB.VISUALIZER.log(`Mission step done: "${step.desc}"`, 'success');
   });
 
   NB.EVENTS.on('mission_complete', (mission) => {
@@ -335,7 +334,11 @@ window.addEventListener('DOMContentLoaded', () => {
   // ── Keyboard Shortcuts ─────────────────────────────────────────────────────
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-    if (e.key === ' ' || e.key === 'Enter') {
+    // While a popup or the Dashboard is open, Space and Enter keep their
+    // usual jobs (pressing a button, scrolling) instead of running
+    const busy = document.querySelector('.modal:not(.hidden)') ||
+      document.body.classList.contains('view-dashboard');
+    if ((e.key === ' ' || e.key === 'Enter') && !busy) {
       e.preventDefault();
       if (!isRunning) runBtn?.click();
     }
@@ -346,8 +349,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   // ── Welcome ────────────────────────────────────────────────────────────────
-  NB.VISUALIZER.log('Train Labs loaded. Select a block from the palette to begin.', 'info');
-  NB.VISUALIZER.showMessage('Welcome — build your model by selecting blocks from the palette.');
+  NB.VISUALIZER.log('👋 Welcome to Train Labs! Drag blocks from the palette to start building.', 'info');
 
 });
 

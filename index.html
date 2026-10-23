@@ -20,7 +20,7 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=26" />
+    <link rel="stylesheet" href="style.css?v=58" />
   </head>
   <body>
 
@@ -130,6 +130,7 @@
               <span id="speed-label" class="speed-val">Normal</span>
             </div>
           <div id="toolbar-actions">
+            <button id="examples-btn" class="toolbar-btn" title="Start from an example project">Examples</button>
             <button id="clear-workspace-btn" class="toolbar-btn" title="Clear workspace">Clear</button>
             <button id="save-btn" class="toolbar-btn" title="Save workspace">Save</button>
           </div>
@@ -274,11 +275,15 @@
         <div class="modal-body">
           <div class="help-section">
             <h3>Building a model</h3>
-            <p>Drag blocks from the palette onto the canvas, or click one to add it. Blocks snap together into a pipeline. Drag a block to the trash in the corner to delete it.</p>
+            <p>Drag blocks from the palette onto the canvas, or click one to add it. Blocks snap together and run from top to bottom. Drag a block to the trash in the corner to delete it.</p>
+          </div>
+          <div class="help-section">
+            <h3>Where blocks live</h3>
+            <p><strong>Data</strong> loads and prepares your data. <strong>Models</strong> has ready-made models, plus layers for building your own neural network: drop layer blocks inside a neural network block. <strong>Train &amp; Test</strong> teaches any model and checks how well it learned: pick the model from the list in each block. <strong>Charts</strong> draws your data and results.</p>
           </div>
           <div class="help-section">
             <h3>Running</h3>
-            <p>Press <kbd>Run</kbd> or <kbd>Space</kbd> to execute. Watch the Stage panel for results, charts, and training progress.</p>
+            <p>Press <kbd>Run</kbd> or <kbd>Space</kbd>. Charts and pictures show up on the Stage, and messages show up in the Console.</p>
           </div>
           <div class="help-section">
             <h3>Missions</h3>
@@ -287,9 +292,9 @@
           <div class="help-section">
             <h3>Keyboard shortcuts</h3>
             <ul class="shortcut-list">
-              <li><kbd>Space</kbd> — Run</li>
-              <li><kbd>Esc</kbd> — Stop</li>
-              <li>Right-click a block — Duplicate or delete</li>
+              <li><kbd>Space</kbd>: run</li>
+              <li><kbd>Esc</kbd>: stop</li>
+              <li>Right-click a block: duplicate or delete</li>
             </ul>
           </div>
         </div>
@@ -397,17 +402,18 @@
     </div>
 
     <!-- Scripts (order matters) -->
-    <script src="js/mode.js?v=26"></script>
-    <script src="js/blocks.js?v=26"></script>
-    <script src="js/explanations.js?v=26"></script>
-    <script src="js/cards.js?v=26"></script>
-    <script src="js/gamification.js?v=26"></script>
-    <script src="js/visualizer.js?v=26"></script>
-    <script src="js/executor.js?v=26"></script>
-    <script src="js/workspace.js?v=26"></script>
-    <script src="js/auth.js?v=26"></script>
-    <script src="js/dashboard.js?v=26"></script>
-    <script src="js/app.js?v=26"></script>
+    <script src="js/mode.js?v=58"></script>
+    <script src="js/blocks.js?v=58"></script>
+    <script src="js/explanations.js?v=58"></script>
+    <script src="js/cards.js?v=58"></script>
+    <script src="js/gamification.js?v=58"></script>
+    <script src="js/visualizer.js?v=58"></script>
+    <script src="js/mydata.js?v=58"></script>
+    <script src="js/executor.js?v=58"></script>
+    <script src="js/workspace.js?v=58"></script>
+    <script src="js/auth.js?v=58"></script>
+    <script src="js/dashboard.js?v=58"></script>
+    <script src="js/app.js?v=58"></script>
   </body>
 </html>
 

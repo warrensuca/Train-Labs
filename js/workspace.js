@@ -154,6 +154,221 @@ NB.WORKSPACE = (() => {
     instance.slot = null;
   }
 
+  // ── Model pickers ─────────────────────────────────────────────────────────
+  // Blocks that use a model (train, test, compare...) pick it from a list of
+  // the models made by blocks in the workspace, the way Scratch lists your
+  // variables. Robots work the same way. A picker still on its default
+  // ("my model") means the newest model, and fills itself in with the model
+  // made above it once it is snapped into a script.
+  const USES_TRAINED = new Set(["show_accuracy", "predict_ml", "show_confusion_matrix", "compare_models"]);
+
+  function isPicker(item) {
+    return !!item && (item.type === "model" || item.type === "robot" || item.type === "column");
+  }
+
+  // The columns of the data loaded above a block (or anywhere, for a block
+  // on its own), for "leave out" and "make … the answer". Empty when they
+  // aren't known yet, like a Kaggle file that hasn't been picked.
+  function columnsFor(instance) {
+    const load =
+      blocksAbove(instance).reverse().find((b) => b.defId === "load_dataset") ||
+      blocks.find((b) => b.defId === "load_dataset");
+    if (!load) return [];
+    const name = load.inputs.dataset;
+    if (name === "My table") return (load.inputs.table?.headers || []).map((h) => String(h).trim()).filter(Boolean);
+    if (name === "Custom CSV") return [...(load.customDataset?.headers || [])];
+    return NB.datasetColumns?.(name) || [];
+  }
+
+  function pickerItems(instance) {
+    return (NB.getBlockDef(instance.defId)?.label || []).filter(isPicker);
+  }
+
+  function familyOf(kind) {
+    return kind === "robot" ? "robot" : "model";
+  }
+
+  // What a block makes ("knn", "robot"...) and which input holds its name
+  function makerOf(instance) {
+    const kind = NB.getBlockDef(instance.defId)?.makes;
+    return kind ? { kind, input: kind === "robot" ? "agent" : "model" } : null;
+  }
+
+  function makerName(instance) {
+    const maker = makerOf(instance);
+    return maker ? String(instance.inputs[maker.input] ?? "").trim() : "";
+  }
+
+  // Names made by the blocks in `among` that fit a picker, without repeats
+  function madeNames(item, among = blocks) {
+    const names = [];
+    among.forEach((b) => {
+      const maker = makerOf(b);
+      const name = makerName(b);
+      if (!maker || !name || names.includes(name)) return;
+      if (familyOf(maker.kind) !== item.type || (item.only && item.only !== maker.kind)) return;
+      names.push(name);
+    });
+    return names;
+  }
+
+  function isPlaceholder(item, value) {
+    return value == null || value === "" || value === item.default;
+  }
+
+  function pickerOptionsHtml(item, value, instance) {
+    const names = item.type === "column" ? (instance ? columnsFor(instance) : []) : madeNames(item);
+    if (!names.includes(value)) names.unshift(value);
+    return names
+      .map((n) => `<option value="${escapeHtml(n)}"${n === value ? " selected" : ""}>${escapeHtml(n)}</option>`)
+      .join("");
+  }
+
+  // A name no other maker of the same family uses: myKNN, myKNN2, myKNN3...
+  function uniqueName(name, instance) {
+    const family = familyOf(makerOf(instance).kind);
+    const used = new Set(
+      blocks
+        .filter((b) => b !== instance && makerOf(b) && familyOf(makerOf(b).kind) === family)
+        .map(makerName),
+    );
+    if (!used.has(name)) return name;
+    const base = name.replace(/\d+$/, "");
+    let i = 2;
+    while (used.has(`${base}${i}`)) i++;
+    return `${base}${i}`;
+  }
+
+  // The blocks that run before `instance`, in program order
+  function blocksAbove(instance) {
+    const order = [];
+    const walk = (top) =>
+      getStack(top).forEach((b) => {
+        order.push(b);
+        const inner = byId(b.bodyId);
+        if (inner) walk(inner);
+      });
+    walk(getRoot(instance));
+    const at = order.indexOf(instance);
+    return at < 0 ? [] : order.slice(0, at);
+  }
+
+  // Fills pickers still on their default with a model made above the block.
+  // "train" takes the newest model nobody has trained yet; "test" and the
+  // others take the newest trained one; "compare" takes the two newest.
+  function autoPick(instance) {
+    const items = pickerItems(instance);
+    const open = items.filter((item) => isPlaceholder(item, instance.inputs[item.name]));
+    if (!open.length) return;
+    if (open[0].type === "column") {
+      // "leave out" starts on the first clue; "make … the answer" on the
+      // column that already is the answer
+      const cols = columnsFor(instance);
+      if (cols.length) instance.inputs[open[0].name] = instance.defId === "set_answer" ? cols[cols.length - 1] : cols[0];
+      return;
+    }
+    const above = blocksAbove(instance).reverse(); // newest first
+    const trained = above.filter((b) => b.defId === "train_model").map((b) => b.inputs.model);
+    if (instance.defId === "compare_models" && open.length === 2) {
+      // The two newest trained models, the one made first on the left
+      const made = madeNames(open[0], above);
+      const two = [...new Set([...trained.filter((n) => made.includes(n)), ...made])].slice(0, 2);
+      two.sort((a, b) => made.indexOf(b) - made.indexOf(a));
+      two.forEach((name, i) => (instance.inputs[open[i].name] = name));
+      return;
+    }
+    open.forEach((item) => {
+      const made = madeNames(item, above);
+      let order = made;
+      if (instance.defId === "train_model") {
+        order = [...made.filter((n) => !trained.includes(n)), ...made];
+      } else if (USES_TRAINED.has(instance.defId)) {
+        order = [...trained.filter((n) => made.includes(n)), ...made];
+      }
+      const taken = items.map((it) => instance.inputs[it.name]);
+      const pick = order.find((n) => !taken.includes(n));
+      if (pick) instance.inputs[item.name] = pick;
+    });
+  }
+
+  // A picker naming a model that is gone goes back to its default
+  function dropStale(instance) {
+    pickerItems(instance).forEach((item) => {
+      const value = instance.inputs[item.name];
+      if (isPlaceholder(item, value)) return;
+      if (item.type === "column") {
+        const cols = columnsFor(instance);
+        if (cols.length && !cols.includes(value)) instance.inputs[item.name] = item.default;
+      } else if (!madeNames(item).includes(value)) {
+        instance.inputs[item.name] = item.default;
+      }
+    });
+  }
+
+  // Shows each picker's current list and choice
+  function refreshPickers() {
+    blocks.forEach((b) => {
+      const el = elOf(b);
+      if (!el) return;
+      pickerItems(b).forEach((item) => {
+        const sel = el.querySelector(`select[data-picker][data-input="${item.name}"]`);
+        if (!sel) return;
+        const value = b.inputs[item.name] || item.default;
+        const html = pickerOptionsHtml(item, value, b);
+        if (sel.dataset.options !== html) {
+          sel.innerHTML = html;
+          sel.dataset.options = html;
+        }
+        sel.value = value;
+      });
+    });
+  }
+
+  // Runs after anything that changes which models exist or where blocks sit
+  function syncPickers() {
+    const visit = (top) =>
+      getStack(top).forEach((b) => {
+        dropStale(b);
+        autoPick(b);
+        const inner = byId(b.bodyId);
+        if (inner) visit(inner);
+      });
+    // Program order, so a second "train" sees what the first one picked
+    blocks
+      .filter((b) => !b.parentId)
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .forEach(visit);
+    refreshPickers();
+  }
+
+  // Renaming a model renames it in every block that picked it, like renaming
+  // a variable in Scratch. Names never end up blank or used twice.
+  function renameMaker(instance, input) {
+    const maker = makerOf(instance);
+    const prev = input.dataset.prev || "";
+    const fallback = NB.getBlockDef(instance.defId).label.find((it) => it?.name === maker.input)?.default || "";
+    const typed = input.value.trim() || prev || fallback;
+    const name = uniqueName(typed, instance);
+    if (name !== typed) {
+      NB.VISUALIZER.log(`ℹ️ Another one is already named "${typed}", so this one is "${name}".`, "info");
+    }
+    instance.inputs[maker.input] = name;
+    input.value = name;
+    input.dataset.prev = name;
+    const stillUsed = blocks.some(
+      (b) => b !== instance && makerName(b) === prev && familyOf(makerOf(b).kind) === familyOf(maker.kind),
+    );
+    if (prev && prev !== name && !stillUsed) {
+      blocks.forEach((b) =>
+        pickerItems(b).forEach((item) => {
+          if (item.type === familyOf(maker.kind) && b.inputs[item.name] === prev) b.inputs[item.name] = name;
+        }),
+      );
+    }
+    syncPickers();
+    scheduleAutosave();
+  }
+
   // ── Serialize for Executor ────────────────────────────────────────────────
   function toExecStack(top) {
     return getStack(top).map((b) => {
@@ -225,7 +440,16 @@ NB.WORKSPACE = (() => {
         <span class="cat-header-name">${catDef?.name}</span>
       </div>
       <div class="palette-blocks">
-        ${filtered.map((block) => renderPaletteBlock(block, catDef?.color)).join("")}
+        ${filtered
+          .map((block, i) => {
+            // A small label starts each group inside a longer category
+            const label =
+              !searchQuery && block.group && block.group !== filtered[i - 1]?.group
+                ? `<div class="palette-group">${block.group}</div>`
+                : "";
+            return label + renderPaletteBlock(block, catDef?.color);
+          })
+          .join("")}
       </div>
     `;
 
@@ -249,7 +473,7 @@ NB.WORKSPACE = (() => {
     const catDef = NB.getCategoryDef(block.category);
     return `
       <div class="palette-block block-shape-${block.shape}" data-block-id="${block.id}"
-        style="--block-color:${color || catDef?.color};--block-dark:${catDef?.dark};">
+        style="--block-color:${block.color || color || catDef?.color};--block-dark:${block.dark || catDef?.dark};">
         <div class="block-inner ${block.shape === "hat" ? "hat-shape" : block.shape === "reporter" ? "reporter-shape" : block.shape === "cap" ? "cap-shape" : ""}">
           ${labelHtml}
         </div>
@@ -257,7 +481,7 @@ NB.WORKSPACE = (() => {
     `;
   }
 
-  function renderLabelHtml(label, inputs, isReadonly) {
+  function renderLabelHtml(label, inputs, isReadonly, instance) {
     return label
       .map((item) => {
         if (typeof item === "string") {
@@ -274,23 +498,27 @@ NB.WORKSPACE = (() => {
             : defaultVal;
         if (item.type === "dropdown") {
           if (isReadonly)
-            return `<span class="block-input-pill">${val || item.options[0]}</span>`;
+            return `<span class="block-input-pill">${escapeHtml(val || item.options[0])}</span>`;
           return `<select class="block-select" data-input="${item.name}" onclick="event.stopPropagation()">
-          ${item.options.map((o) => `<option value="${o}" ${String(val) === String(o) ? "selected" : ""}>${o}</option>`).join("")}
+          ${item.options.map((o) => `<option value="${escapeHtml(o)}" ${String(val) === String(o) ? "selected" : ""}>${escapeHtml(o)}</option>`).join("")}
         </select>`;
+        }
+        if (isPicker(item)) {
+          if (isReadonly) return `<span class="block-input-pill">${escapeHtml(val)}</span>`;
+          return `<select class="block-select" data-input="${item.name}" data-picker="${item.type}" onclick="event.stopPropagation()">${pickerOptionsHtml(item, String(val), instance)}</select>`;
         }
         if (item.type === "number") {
           if (isReadonly)
-            return `<span class="block-input-pill number-pill">${val}</span>`;
+            return `<span class="block-input-pill number-pill">${escapeHtml(val)}</span>`;
           return `<input class="block-num-input" type="number" data-input="${item.name}"
-          value="${val}" min="${item.min ?? ""}" max="${item.max ?? ""}" step="${item.step ?? 1}"
+          value="${escapeHtml(val)}" min="${item.min ?? ""}" max="${item.max ?? ""}" step="${item.step ?? 1}"
           onclick="event.stopPropagation()" style="width:${Math.max(40, String(val).length * 10 + 24)}px">`;
         }
         if (item.type === "text") {
           if (isReadonly)
-            return `<span class="block-input-pill text-pill" style="max-width:${item.width || 80}px">${String(val).slice(0, 20)}</span>`;
+            return `<span class="block-input-pill text-pill" style="max-width:${item.width || 80}px">${escapeHtml(String(val).slice(0, 20))}</span>`;
           return `<input class="block-text-input" type="text" data-input="${item.name}"
-          value="${val}" onclick="event.stopPropagation()"
+          value="${escapeHtml(val)}" onclick="event.stopPropagation()"
           style="width:${item.width || 80}px">`;
         }
         return "";
@@ -328,18 +556,32 @@ NB.WORKSPACE = (() => {
     const inner = el.querySelector(".block-inner");
     if (!inner) return;
 
+    // A Kaggle file, your drawings or your table each get a small button on
+    // the block that opens where you pick or make the data
+    const choice = sel?.value;
     let cue = el.querySelector(".dataset-mini-cue");
-    if (sel && sel.value === "Custom CSV") {
+    if (choice === "Custom CSV" || choice === "My drawings" || choice === "My table") {
       if (!cue) {
         cue = document.createElement("span");
         cue.className = "dataset-mini-cue";
         cue.addEventListener("click", (e) => {
           e.stopPropagation();
-          openKaggleModalForBlock(instance);
+          if (instance.inputs.dataset === "Custom CSV") openKaggleModalForBlock(instance);
+          else openOwnData(instance);
         });
         inner.appendChild(cue);
       }
-      if (instance.customDatasetLoading) {
+      if (choice === "My drawings") {
+        const count = (instance.inputs.drawings?.kinds || []).reduce((n, k) => n + (k.pics?.length || 0), 0);
+        cue.className = `dataset-mini-cue ${count ? "loaded" : "empty"}`;
+        cue.textContent = count ? `✏️ ${count} drawing${count === 1 ? "" : "s"}` : "✏️ Draw";
+        cue.title = count ? "Click to draw more, or change your drawings" : "Click to draw your own pictures";
+      } else if (choice === "My table") {
+        const rows = instance.inputs.table?.rows?.length || 0;
+        cue.className = `dataset-mini-cue ${rows ? "loaded" : "empty"}`;
+        cue.textContent = rows ? `✏️ ${rows} row${rows === 1 ? "" : "s"}` : "✏️ Edit table";
+        cue.title = "Click to change your table";
+      } else if (instance.customDatasetLoading) {
         cue.className = "dataset-mini-cue loading";
         cue.innerHTML = `<span class="mini-spinner"></span> Loading…`;
         cue.title = "Downloading dataset from Kaggle...";
@@ -366,6 +608,17 @@ NB.WORKSPACE = (() => {
     layoutAll();
   }
 
+  // The drawing pad or the table editor of a "My drawings" / "My table" block
+  function openOwnData(instance) {
+    const saved = () => {
+      updateBlockDatasetMiniCue(instance);
+      syncPickers();
+      scheduleAutosave();
+    };
+    if (instance.inputs.dataset === "My drawings") NB.MYDATA.openDrawings(instance, saved);
+    else if (instance.inputs.dataset === "My table") NB.MYDATA.openTable(instance, saved);
+  }
+
   // ── Workspace Block Rendering ─────────────────────────────────────────────
   function renderWorkspaceBlock(instance) {
     const def = NB.getBlockDef(instance.defId);
@@ -375,7 +628,7 @@ NB.WORKSPACE = (() => {
     const el = document.createElement("div");
     el.className = `workspace-block block-shape-${def.shape}`;
     el.dataset.blockId = instance.id;
-    el.style.cssText = `left:${instance.x}px;top:${instance.y}px;--block-color:${catDef?.color};--block-dark:${catDef?.dark};`;
+    el.style.cssText = `left:${instance.x}px;top:${instance.y}px;--block-color:${def.color || catDef?.color};--block-dark:${def.dark || catDef?.dark};`;
 
     const shapeClass =
       def.shape === "hat"
@@ -388,7 +641,7 @@ NB.WORKSPACE = (() => {
 
     el.innerHTML = `
       <div class="block-inner ${shapeClass}">
-        ${renderLabelHtml(def.label, instance.inputs, false)}
+        ${renderLabelHtml(def.label, instance.inputs, false, instance)}
         <button class="block-delete-btn" title="Delete block">×</button>
       </div>
       ${def.shape === "c-block" ? '<div class="block-mouth"></div><div class="block-foot"></div>' : ""}
@@ -419,6 +672,15 @@ NB.WORKSPACE = (() => {
       });
     });
 
+    // A model's name box: renaming it renames it everywhere it was picked
+    const maker = makerOf(instance);
+    const nameInput = maker && el.querySelector(`input[data-input="${maker.input}"]`);
+    if (nameInput) {
+      nameInput.dataset.prev = makerName(instance);
+      nameInput.addEventListener("focus", () => (nameInput.dataset.prev = makerName(instance)));
+      nameInput.addEventListener("change", () => renameMaker(instance, nameInput));
+    }
+
     // Special: when load_dataset dropdown changes to Custom CSV, wire up small visual cue
     if (instance.defId === "load_dataset") {
       const sel = el.querySelector('select.block-select[data-input="dataset"]');
@@ -430,6 +692,10 @@ NB.WORKSPACE = (() => {
           if (v === "Custom CSV" && !instance.customDataset) {
             openKaggleModalForBlock(instance);
           }
+          // Picking "My drawings" or "My table" the first time opens its editor
+          if (v === "My drawings" && !instance.inputs.drawings) openOwnData(instance);
+          if (v === "My table" && !instance.inputs.table) openOwnData(instance);
+          syncPickers();
         });
       }
     }
@@ -506,6 +772,9 @@ NB.WORKSPACE = (() => {
     if (!canvas) return null;
     const instance = createInstance(defId, x, y);
     if (!instance) return null;
+    // A second "create KNN" becomes myKNN2, so two models never share a name
+    const maker = makerOf(instance);
+    if (maker) instance.inputs[maker.input] = uniqueName(makerName(instance), instance);
     const el = renderWorkspaceBlock(instance);
     if (!el) return null;
     blocks.push(instance);
@@ -532,6 +801,7 @@ NB.WORKSPACE = (() => {
 
     const instance = spawnInstance(defId, spawnX, spawnY);
     if (!instance) return;
+    syncPickers();
     layoutStack(instance, instance.x, instance.y);
 
     // Animate in
@@ -780,7 +1050,8 @@ NB.WORKSPACE = (() => {
       ind.id = "block-drop-indicator";
       canvas.appendChild(ind);
     }
-    const color = NB.getCategoryDef(NB.getBlockDef(drag.instance.defId)?.category)?.color;
+    const dragDef = NB.getBlockDef(drag.instance.defId);
+    const color = dragDef?.color || NB.getCategoryDef(dragDef?.category)?.color;
     ind.style.display = "block";
     ind.style.left = `${target.x}px`;
     ind.style.top = `${target.y - 2}px`;
@@ -846,6 +1117,7 @@ NB.WORKSPACE = (() => {
       announceAdded(d.instance);
     }
 
+    syncPickers();
     layoutAll();
     updateBlockCount();
     if (blocks.length === 0) setHintVisible(true);
@@ -995,6 +1267,9 @@ NB.WORKSPACE = (() => {
   // Copies `top` and everything below it, keeping inputs and nesting.
   function duplicateGroup(top) {
     const map = new Map();
+    // Models made in the copy get new names (myKNN2), and the copied
+    // blocks that used them follow along
+    const renames = new Map();
     const copyStack = (first, x, y) => {
       let prevCopy = null;
       let firstCopy = null;
@@ -1002,6 +1277,19 @@ NB.WORKSPACE = (() => {
         const copy = spawnInstance(b.defId, x, y);
         if (!copy) return;
         copy.inputs = { ...b.inputs };
+        ["drawings", "table"].forEach((k) => {
+          if (b.inputs[k]) copy.inputs[k] = JSON.parse(JSON.stringify(b.inputs[k]));
+        });
+        const maker = makerOf(copy);
+        if (maker) {
+          const fresh = uniqueName(makerName(copy), copy);
+          renames.set(`${familyOf(maker.kind)}:${makerName(copy)}`, fresh);
+          copy.inputs[maker.input] = fresh;
+        }
+        pickerItems(copy).forEach((item) => {
+          const fresh = renames.get(`${item.type}:${copy.inputs[item.name]}`);
+          if (fresh) copy.inputs[item.name] = fresh;
+        });
         const el = elOf(copy);
         el.replaceWith(renderWorkspaceBlock(copy));
         if (copy.defId === "load_dataset") updateBlockDatasetMiniCue(copy);
@@ -1018,11 +1306,137 @@ NB.WORKSPACE = (() => {
     };
     const copy = copyStack(top, top.x + 24, top.y + 24);
     if (!copy) return;
+    syncPickers();
     layoutAll();
     bringToFront(collectGroup(copy));
     blockCount += map.size;
     updateBlockCount();
     scheduleAutosave();
+  }
+
+  // ── Examples (Playground) ─────────────────────────────────────────────────
+  // Small working projects to start from and change. Each step is
+  // [block, its inputs, the blocks inside it].
+  const EXAMPLES = [
+    {
+      title: "🌸 Sort flowers",
+      steps: [["load_dataset", { dataset: "Iris Flowers" }], ["split_data"], ["create_knn"], ["train_model"], ["show_accuracy"], ["predict_ml"]],
+    },
+    {
+      title: "🚢 Who survived the Titanic?",
+      steps: [["load_dataset", { dataset: "Titanic Survival" }], ["split_data"], ["create_decision_tree", { depth: 3 }], ["train_model"], ["show_accuracy"], ["show_confusion_matrix"]],
+    },
+    {
+      title: "🏠 Guess house prices",
+      steps: [["load_dataset", { dataset: "House Prices" }], ["split_data"], ["create_linear_reg"], ["train_model"], ["show_accuracy"], ["show_regression_line"]],
+    },
+    {
+      title: "🧠 Build a neural network",
+      steps: [
+        ["load_dataset", { dataset: "Iris Flowers" }],
+        ["split_data"],
+        ["neural_network", { rounds: 60 }, [["linear_layer", { units: 16 }], ["relu_layer"], ["linear_layer", { units: 8 }], ["relu_layer"]]],
+        ["train_model"],
+        ["show_accuracy"],
+        ["plot_history"],
+      ],
+    },
+    {
+      title: "🔷 Spot shapes in pictures",
+      steps: [
+        ["load_dataset", { dataset: "Shapes (pictures)" }],
+        ["split_data"],
+        ["neural_network", { rounds: 30 }, [["conv_layer"], ["pool_layer"]]],
+        ["train_model"],
+        ["show_accuracy"],
+        ["guess_drawing"],
+      ],
+    },
+    {
+      title: "✏️ Teach it your drawings",
+      steps: [
+        ["load_dataset", { dataset: "My drawings" }],
+        ["neural_network", { rounds: 30 }, [["conv_layer"], ["pool_layer"]]],
+        ["train_model"],
+        ["guess_drawing"],
+      ],
+      tip: 'Click "✏️ Draw" on the load block and draw a few pictures of each kind first.',
+    },
+    {
+      title: "📋 Make your own table",
+      steps: [["load_dataset", { dataset: "My table" }], ["create_knn", { k: 1 }], ["train_model"], ["predict_ml", { input: "yellow, 19, no" }]],
+      tip: 'Click "✏️ 8 rows" on the load block to change the table.',
+    },
+    {
+      title: "🎯 Find groups on its own",
+      steps: [["load_dataset", { dataset: "Iris Flowers" }], ["normalize_data"], ["create_kmeans"], ["train_model"], ["show_clusters", { x: 2, y: 3 }]],
+    },
+    {
+      title: "🤖 Teach a robot",
+      steps: [["create_agent"], ["set_env", { env: "Maze 6×6" }], ["set_reward"], ["train_agent", { episodes: 300 }], ["visualize_agent"]],
+    },
+  ];
+
+  // Makes a block with these inputs and puts it on the canvas
+  function spawnWith(defId, inputs, x = 0, y = 0) {
+    const instance = createInstance(defId, x, y);
+    if (!instance) return null;
+    Object.assign(instance.inputs, JSON.parse(JSON.stringify(inputs || {})));
+    if (defId === "load_dataset" && instance.inputs.dataset === "My table" && !instance.inputs.table) {
+      instance.inputs.table = NB.MYDATA.starterTable();
+    }
+    blocks.push(instance);
+    document.getElementById("workspace-inner")?.appendChild(renderWorkspaceBlock(instance));
+    if (defId === "load_dataset") updateBlockDatasetMiniCue(instance);
+    return instance;
+  }
+
+  function loadExample(example) {
+    const hasWork = blocks.some((b) => b.defId !== "when_run");
+    if (hasWork && !confirm(`Swap what's in the Playground for the "${example.title}" example?`)) return;
+    cancelAllPointers();
+    clearWorkspace();
+    const view = visibleCanvasOrigin();
+    const hat = spawnWith("when_run", {}, view.x + 60, view.y + 40);
+    // Each step hangs under the one before it, or inside its C-block
+    const build = (steps, parent, slot) => {
+      let last = null;
+      steps.forEach(([defId, inputs, inside]) => {
+        const b = spawnWith(defId, inputs);
+        if (!b) return;
+        setLink(last || parent, last ? "next" : slot, b);
+        if (inside) build(inside, b, "body");
+        last = b;
+      });
+    };
+    build(example.steps, hat, "next");
+    blockCount = blocks.length;
+    setHintVisible(false);
+    syncPickers();
+    layoutAll();
+    updateBlockCount();
+    scheduleAutosave();
+    NB.VISUALIZER.log(`📂 Loaded "${example.title}". ${example.tip ? `${example.tip} Then press` : "Press"} Run, change a block, and run it again to see what happens!`, "info");
+  }
+
+  function openExamplesMenu(anchor) {
+    closeContextMenu();
+    const menu = document.createElement("div");
+    menu.id = "block-context-menu";
+    EXAMPLES.forEach((example) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = example.title;
+      btn.addEventListener("click", () => {
+        closeContextMenu();
+        loadExample(example);
+      });
+      menu.appendChild(btn);
+    });
+    document.body.appendChild(menu);
+    const r = anchor.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${r.bottom + 4}px`;
   }
 
   // Lines every free-standing stack up in a column, top to bottom.
@@ -1229,9 +1643,22 @@ NB.WORKSPACE = (() => {
               </div>`
               : '<div class="muted" style="padding:10px;text-align:center;">No preview rows available.</div>';
 
+            // Which column the models should learn to guess
+            const guess = cols.length ? NB.guessAnswerColumn?.(cols) ?? cols.length - 1 : -1;
+            const answerHtml = cols.length > 1
+              ? `
+              <div class="kaggle-file-selector-bar">
+                <label for="kaggle-answer-select" class="kaggle-file-label">Answer column (what the model learns to guess):</label>
+                <select id="kaggle-answer-select" class="kaggle-file-select">
+                  ${cols.map((c, i) => `<option value="${escapeHtml(c)}" ${i === guess ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+                </select>
+              </div>`
+              : "";
+
             kagglePreview.innerHTML = `
               ${fileSelectorHtml}
               ${previewTable}
+              ${answerHtml}
               <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;">
                 <span style="font-size:11px;color:var(--text-3);font-family:var(--font-mono);">${selectedFile ? escapeHtml(selectedFile) : ""}</span>
                 <button id="kaggle-select-btn" class="modal-btn" ${selectedFile ? "" : "disabled"} style="background:var(--accent);color:#fff;">
@@ -1299,6 +1726,7 @@ NB.WORKSPACE = (() => {
                   fileName: selectedFile,
                   file: selectedFile,
                   name: displayName,
+                  answerColumn: document.getElementById("kaggle-answer-select")?.value,
                 };
 
                 if (targetBlock) {
@@ -1421,6 +1849,7 @@ NB.WORKSPACE = (() => {
   }
 
   function finishRemoval() {
+    syncPickers();
     layoutAll();
     updateBlockCount();
     if (blocks.length === 0) setHintVisible(true);
@@ -1520,7 +1949,47 @@ NB.WORKSPACE = (() => {
 
   // Repairs saved data so a bad save can never break the canvas: drops
   // unknown blocks, broken links, one-sided links and loops.
+  // Blocks that were merged into others keep working in older saves
+  const RENAMED_BLOCKS = {
+    train_nn: "train_model",
+    predict_nn: "predict_ml",
+  };
+
+  // Dropdown choices that were renamed, so older saves show the new wording
+  const RENAMED_CHOICES = {
+    load_dataset: {
+      dataset: { "MNIST Digits (100 samples)": "Shapes (pictures)" },
+    },
+    load_sample_image: { img: { "🏠 House": "🍕 Pizza" } },
+    classify_image: { model: { "EfficientNet (accurate)": "MobileNet (accurate)" } },
+    split_data: {
+      ratio: {
+        "80% train / 20% test": "80% / 20%",
+        "70% train / 30% test": "70% / 30%",
+        "90% train / 10% test": "90% / 10%",
+        "60% train / 40% test": "60% / 40%",
+      },
+    },
+    show_bar_chart: {
+      data: {
+        "class distribution": "how many of each kind",
+        "feature means": "average of each column",
+        "accuracy history": "test scores of my models",
+      },
+    },
+  };
+
   function sanitize(list) {
+    list.forEach((b) => {
+      if (!b) return;
+      if (RENAMED_BLOCKS[b.defId]) b.defId = RENAMED_BLOCKS[b.defId];
+      const choices = RENAMED_CHOICES[b.defId];
+      if (choices && b.inputs) {
+        Object.entries(choices).forEach(([input, map]) => {
+          if (map[b.inputs[input]]) b.inputs[input] = map[b.inputs[input]];
+        });
+      }
+    });
     const valid = list.filter(
       (b) => b && typeof b.id === "string" && NB.getBlockDef(b.defId),
     );
@@ -1602,6 +2071,7 @@ NB.WORKSPACE = (() => {
           if (instance.defId === "load_dataset") updateBlockDatasetMiniCue(instance);
         }
       });
+      syncPickers();
       layoutAll();
       updateBlockCount();
     } catch (e) {
@@ -1730,6 +2200,11 @@ NB.WORKSPACE = (() => {
     document
       .getElementById("zoom-out-btn")
       ?.addEventListener("click", () => setZoom(-0.1));
+
+    // Examples (only shown in the Playground)
+    document
+      .getElementById("examples-btn")
+      ?.addEventListener("click", (e) => openExamplesMenu(e.currentTarget));
 
     // Clear workspace
     document

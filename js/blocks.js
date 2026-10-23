@@ -8,70 +8,57 @@ window.NB = window.NB || {};
 NB.CATEGORIES = [
   {
     id: "data",
-    name: "Data & Datasets",
+    name: "Data",
     icon: "🗄️",
     color: "#8B5CF6",
     dark: "#6D28D9",
-    desc: "Load and prepare data for your AI",
+    desc: "Get your data and get it ready",
   },
   {
-    id: "ml",
-    name: "Machine Learning",
+    id: "models",
+    name: "Models",
     icon: "🤖",
     color: "#3B82F6",
     dark: "#1D4ED8",
-    desc: "Classic ML algorithms",
+    desc: "Pick a ready-made model or build your own neural network",
   },
   {
-    id: "neural",
-    name: "Neural Networks",
-    icon: "🧠",
+    id: "train",
+    name: "Train & Test",
+    icon: "🏋️",
     color: "#10B981",
     dark: "#047857",
-    desc: "Build deep learning models",
+    desc: "Teach a model, then check how well it learned",
   },
   {
-    id: "vision",
-    name: "Computer Vision",
-    icon: "👁️",
-    color: "#F59E0B",
-    dark: "#B45309",
-    desc: "Image and video AI",
-  },
-  {
-    id: "nlp",
-    name: "Natural Language",
-    icon: "💬",
-    color: "#F97316",
-    dark: "#C2410C",
-    desc: "Understand and generate text",
-  },
-  {
-    id: "rl",
-    name: "Reinforcement Learning",
-    icon: "🎮",
-    color: "#EF4444",
-    dark: "#B91C1C",
-    desc: "Train agents through rewards",
-  },
-  {
-    id: "control",
-    name: "Logic & Control",
-    icon: "⚙️",
-    color: "#6B7280",
-    dark: "#374151",
-    desc: "Control flow and variables",
-  },
-  {
-    id: "output",
-    name: "Output & Viz",
+    id: "charts",
+    name: "Charts",
     icon: "📊",
     color: "#06B6D4",
     dark: "#0E7490",
-    desc: "Charts, results, and visuals",
+    desc: "Draw your data and your results",
+  },
+  {
+    id: "more",
+    name: "Pictures, Words & Robots",
+    icon: "🧩",
+    color: "#F59E0B",
+    dark: "#B45309",
+    desc: "AI that looks at pictures, reads words and learns from rewards",
+  },
+  {
+    id: "control",
+    name: "Control",
+    icon: "⚙️",
+    color: "#6B7280",
+    dark: "#374151",
+    desc: "Start, repeat, wait and print",
   },
 ];
 
+// Blocks below are grouped by topic. Which palette category and group each
+// block shows up in is decided by NB.PALETTE at the bottom of this file.
+//
 // Block shapes:
 //  hat     = starts a script (no top connector, rounded top)
 //  stack   = connects above and below
@@ -85,7 +72,6 @@ NB.BLOCKS = [
   // ══════════════════════════════════════════════════════════════════
   {
     id: "load_dataset",
-    category: "data",
     shape: "stack",
     label: [
       "load dataset",
@@ -97,99 +83,106 @@ NB.BLOCKS = [
           "Titanic Survival",
           "House Prices",
           "Spam Detector",
-          "MNIST Digits (100 samples)",
+          "Shapes (pictures)",
+          "My drawings",
+          "My table",
           "Custom CSV",
         ],
         default: "Iris Flowers",
       },
     ],
     tooltip:
-      '📦 Loads a built-in dataset. "Iris Flowers" is perfect for beginners — 150 flower measurements with species labels!',
+      '📦 Loads data to learn from. "Iris Flowers" is perfect for beginners. Pick "My drawings" to draw your own pictures, or "My table" to type your own examples.',
     xp: 10,
     level: 1,
   },
   {
     id: "show_dataset",
-    category: "data",
     shape: "stack",
-    label: ["show dataset preview"],
+    label: ["show the data"],
     tooltip:
-      "👀 Displays the first few rows of your dataset as a table in the AI Stage.",
+      "👀 Shows the first rows of your data as a table on the Stage, so you can see what the model will learn from.",
     xp: 5,
     level: 1,
   },
   {
     id: "split_data",
-    category: "data",
     shape: "stack",
     label: [
-      "split data",
+      "split into practice and test",
       {
         type: "dropdown",
         name: "ratio",
-        options: [
-          "80% train / 20% test",
-          "70% train / 30% test",
-          "90% train / 10% test",
-          "60% train / 40% test",
-        ],
+        options: ["80% / 20%", "70% / 30%", "90% / 10%", "60% / 40%"],
       },
     ],
     tooltip:
-      "✂️ Splits your data into training and testing sets. Always test on data the model has never seen!",
+      "✂️ Splits your data into two piles: practice data the model learns from, and test data it never sees until the test.",
     xp: 10,
     level: 1,
   },
   {
     id: "normalize_data",
-    category: "data",
     shape: "stack",
-    label: ["normalize data to 0–1 range"],
+    label: ["scale numbers to 0–1"],
     tooltip:
-      "📏 Scales all numbers to be between 0 and 1. This helps AI learn faster and prevents one feature from dominating!",
+      "📏 Squishes every number column so it fits between 0 and 1, so big numbers don't drown out small ones.",
     xp: 15,
     level: 2,
   },
   {
     id: "shuffle_dataset",
-    category: "data",
     shape: "stack",
-    label: ["shuffle dataset"],
+    label: ["shuffle the rows"],
     tooltip:
-      "🔀 Randomly shuffles the rows in your dataset. Prevents the model from learning the order instead of the patterns!",
+      "🔀 Mixes up the order of the rows, like shuffling a deck of cards.",
     xp: 5,
     level: 2,
   },
   {
     id: "filter_dataset",
-    category: "data",
     shape: "stack",
     label: [
       "keep rows where",
-      { type: "text", name: "col", default: "class", width: 65 },
+      { type: "text", name: "col", default: "species", width: 70 },
       { type: "dropdown", name: "op", options: ["=", "≠", ">", "<"] },
       { type: "text", name: "val", default: "setosa", width: 65 },
     ],
-    tooltip: "🔍 Filters your dataset to only keep rows matching a condition.",
+    tooltip: "🔍 Keeps only the rows that match your rule, like \"species = setosa\".",
     xp: 15,
     level: 3,
   },
   {
-    id: "dataset_size",
-    category: "data",
-    shape: "reporter",
-    label: ["dataset size"],
-    tooltip: "🔢 Returns the number of rows in the current dataset.",
-    xp: 5,
-    level: 1,
+    id: "drop_column",
+    shape: "stack",
+    label: [
+      "leave out",
+      { type: "column", name: "col", default: "a column" },
+    ],
+    tooltip:
+      "🙈 Hides one clue column from your models. Does the test score drop? Then that clue was important!",
+    xp: 10,
+    level: 2,
+  },
+  {
+    id: "set_answer",
+    shape: "stack",
+    label: [
+      "make",
+      { type: "column", name: "col", default: "a column" },
+      "the answer",
+    ],
+    tooltip:
+      "🎯 Picks which column your models learn to guess. Every other column becomes a clue.",
+    xp: 10,
+    level: 2,
   },
   {
     id: "show_correlation_heatmap",
-    category: "data",
     shape: "stack",
     label: ["show correlation heatmap"],
     tooltip:
-      "🔥 Color grid showing how strongly each pair of numeric columns relates. Brighter colors = stronger correlation!",
+      "🔥 A color grid showing which number columns go up and down together. Brighter squares mean they move together more.",
     xp: 15,
     level: 2,
   },
@@ -199,8 +192,8 @@ NB.BLOCKS = [
   // ══════════════════════════════════════════════════════════════════
   {
     id: "create_knn",
-    category: "ml",
     shape: "stack",
+    makes: "knn",
     label: [
       "create KNN  k =",
       { type: "number", name: "k", default: 3, min: 1, max: 20 },
@@ -208,44 +201,42 @@ NB.BLOCKS = [
       { type: "text", name: "model", default: "myKNN", width: 70 },
     ],
     tooltip:
-      "🔵 K-Nearest Neighbors: predicts by finding the k most similar training examples and taking a vote. Great first model!",
+      "🔵 K-Nearest Neighbors: finds the k practice examples most like a new one and lets them vote. A great first model!",
     xp: 20,
     level: 1,
   },
   {
     id: "create_decision_tree",
-    category: "ml",
     shape: "stack",
+    makes: "tree",
     label: [
-      "create decision tree named",
+      "create decision tree with up to",
+      { type: "number", name: "depth", default: 5, min: 1, max: 10 },
+      "questions named",
       { type: "text", name: "model", default: "myTree", width: 75 },
     ],
     tooltip:
-      "🌳 Decision Tree: learns a series of yes/no questions from your data. Easy to understand and visualize!",
+      "🌳 Decision Tree: learns a series of yes/no questions from your data. More questions let it learn more, but too many and it starts memorizing.",
     xp: 20,
     level: 2,
   },
   {
     id: "create_linear_reg",
-    category: "ml",
     shape: "stack",
+    makes: "reg",
     label: [
       "create linear regression named",
-      { type: "text", name: "model", default: "myReg", width: 50 },
-      "features",
-      { type: "text", name: "features", default: "0", width: 70 },
-      "label",
-      { type: "text", name: "label", default: "last", width: 70 },
+      { type: "text", name: "model", default: "myReg", width: 60 },
     ],
     tooltip:
-      '📈 Linear Regression: draws the best straight line through your data to predict a number. "features" are the clue columns (0 = the first column), "label" is the column to predict ("last" = the last column).',
+      "📈 Linear Regression: draws the best straight line through your data to predict a number, like a house's price. It uses the other columns as clues to guess the last column.",
     xp: 20,
     level: 2,
   },
   {
     id: "create_logistic_reg",
-    category: "ml",
     shape: "stack",
+    makes: "logreg",
     label: [
       "create logistic regression named",
       { type: "text", name: "model", default: "myLogReg", width: 75 },
@@ -257,8 +248,8 @@ NB.BLOCKS = [
   },
   {
     id: "create_kmeans",
-    category: "ml",
     shape: "stack",
+    makes: "kmeans",
     label: [
       "create K-Means  k =",
       { type: "number", name: "k", default: 3, min: 2, max: 10 },
@@ -272,53 +263,61 @@ NB.BLOCKS = [
   },
   {
     id: "train_model",
-    category: "ml",
     shape: "stack",
     label: [
       "train",
-      { type: "text", name: "model", default: "myKNN", width: 70 },
-      "on dataset",
+      { type: "model", name: "model", default: "my model" },
     ],
     tooltip:
-      "🏋️ Trains your model! It reads all the training examples and learns the patterns.",
+      "🏋️ Lets a model study the practice data and learn the pattern. Pick which model from the list. Works with every kind of model.",
     xp: 25,
     level: 1,
   },
   {
     id: "show_accuracy",
-    category: "ml",
     shape: "stack",
     label: [
-      "show accuracy of",
-      { type: "text", name: "model", default: "myKNN", width: 70 },
+      "test",
+      { type: "model", name: "model", default: "my model" },
     ],
     tooltip:
-      "🎯 Quizzes your model on the test data (examples it has never seen) and shows the percent it got right.",
+      "🎯 Gives your model a test on data it has never seen and shows its score. Works with every kind of model.",
     xp: 20,
     level: 1,
   },
   {
     id: "predict_ml",
-    category: "ml",
     shape: "stack",
     label: [
-      "predict using",
-      { type: "text", name: "model", default: "myKNN", width: 65 },
-      "input",
+      "predict with",
+      { type: "model", name: "model", default: "my model" },
+      "for",
       { type: "text", name: "input", default: "5.1,3.5,1.4,0.2", width: 130 },
     ],
     tooltip:
-      "🔮 Asks your trained model about one new example. Type its numbers separated by commas, in the same order as the dataset columns.",
+      "🔮 Asks your trained model about one new example. Type its numbers separated by commas, in the same order as the columns. For pictures, it picks a test picture for you.",
+    xp: 15,
+    level: 2,
+  },
+  {
+    id: "guess_drawing",
+    shape: "stack",
+    label: [
+      "let",
+      { type: "model", name: "model", default: "my model" },
+      "guess my drawing",
+    ],
+    tooltip:
+      "✏️ Opens a drawing pad. Draw something, and your model guesses what it is. Train it on pictures first, like \"My drawings\" or \"Shapes (pictures)\".",
     xp: 15,
     level: 2,
   },
   {
     id: "show_confusion_matrix",
-    category: "ml",
     shape: "stack",
     label: [
       "show confusion matrix for",
-      { type: "text", name: "model", default: "myKNN", width: 70 },
+      { type: "model", name: "model", default: "my model" },
     ],
     tooltip:
       "📊 A grid that shows, for each kind of answer, how often the model got it right and what it mixed it up with.",
@@ -327,58 +326,54 @@ NB.BLOCKS = [
   },
   {
     id: "compare_models",
-    category: "ml",
     shape: "stack",
     label: [
-      "compare models",
-      { type: "text", name: "m1", default: "myKNN", width: 65 },
+      "compare",
+      { type: "model", name: "m1", default: "model 1" },
       "vs",
-      { type: "text", name: "m2", default: "myTree", width: 65 },
+      { type: "model", name: "m2", default: "model 2" },
     ],
     tooltip:
-      "⚔️ Side-by-side accuracy comparison of two models. Which one learns better?",
+      "⚔️ Tests two models on the same test data and shows their scores side by side. Pick the two models from the lists. Which one learned better?",
     xp: 25,
     level: 3,
   },
   {
     id: "show_clusters",
-    category: "ml",
     shape: "stack",
     label: [
       "show clusters for",
-      { type: "text", name: "model", default: "myKMeans", width: 70 },
-      "x col",
+      { type: "model", name: "model", default: "my model", only: "kmeans" },
+      "using columns",
       { type: "number", name: "x", default: 0, min: 0, max: 20 },
-      "y col",
+      "and",
       { type: "number", name: "y", default: 1, min: 0, max: 20 },
     ],
     tooltip:
-      "🗺️ Scatter plot of your data colored by cluster. See how K-Means grouped similar points together!",
+      "🗺️ Draws your data as dots, colored by the group K-Means put each one in. Column 0 is the first column.",
     xp: 20,
     level: 2,
   },
   {
     id: "show_regression_line",
-    category: "ml",
     shape: "stack",
     label: [
       "show regression line for",
-      { type: "text", name: "model", default: "myReg", width: 70 },
-      "x col",
+      { type: "model", name: "model", default: "my model", only: "reg" },
+      "using column",
       { type: "number", name: "x", default: 0, min: 0, max: 20 },
     ],
     tooltip:
-      "📈 Scatter plot of your data with the fitted regression line overlaid. See how well your model captures the trend!",
+      "📈 Draws your data as dots with the model's straight line through them. Column 0 is the first column.",
     xp: 20,
     level: 2,
   },
   {
     id: "show_roc_curve",
-    category: "ml",
     shape: "stack",
     label: [
       "show ROC curve for",
-      { type: "text", name: "model", default: "myLogReg", width: 70 },
+      { type: "model", name: "model", default: "my model", only: "logreg" },
     ],
     tooltip:
       "📉 Shows the trade-off between catching more yes answers and making more false alarms. The closer the AUC score is to 1, the better.",
@@ -390,157 +385,94 @@ NB.BLOCKS = [
   // NEURAL NETWORKS
   // ══════════════════════════════════════════════════════════════════
   {
-    id: "create_nn",
-    category: "neural",
-    shape: "stack",
-    label: [
-      "create neural network named",
-      { type: "text", name: "model", default: "myNN", width: 75 },
-    ],
-    tooltip:
-      "🧠 Creates a new, empty neural network. Next, add layers to build it!",
-    xp: 20,
-    level: 2,
-  },
-  {
-    id: "add_dense_layer",
-    category: "neural",
-    shape: "stack",
-    label: [
-      "add Dense layer to",
-      { type: "text", name: "model", default: "myNN", width: 55 },
-      "neurons",
-      { type: "number", name: "neurons", default: 64, min: 1, max: 512 },
-      "activation",
-      {
-        type: "dropdown",
-        name: "act",
-        options: ["relu", "sigmoid", "tanh", "softmax", "linear"],
-      },
-    ],
-    tooltip:
-      "🔲 Adds a layer of neurons. Every neuron connects to every neuron in the layer before it. Use relu for most layers.",
-    xp: 15,
-    level: 2,
-  },
-  {
-    id: "add_dropout",
-    category: "neural",
-    shape: "stack",
-    label: [
-      "add Dropout to",
-      { type: "text", name: "model", default: "myNN", width: 55 },
-      "rate",
-      {
-        type: "number",
-        name: "rate",
-        default: 0.2,
-        min: 0.01,
-        max: 0.9,
-        step: 0.05,
-      },
-    ],
-    tooltip:
-      "💧 Randomly switches off some neurons while training, so the network learns real patterns instead of memorizing answers.",
-    xp: 20,
-    level: 3,
-  },
-  {
-    id: "compile_nn",
-    category: "neural",
-    shape: "stack",
-    label: [
-      "compile",
-      { type: "text", name: "model", default: "myNN", width: 55 },
-      "loss",
-      {
-        type: "dropdown",
-        name: "loss",
-        options: [
-          "categoricalCrossentropy",
-          "binaryCrossentropy",
-          "meanSquaredError",
-          "sparseCategoricalCrossentropy",
-        ],
-      },
-      "optimizer",
-      {
-        type: "dropdown",
-        name: "opt",
-        options: ["adam", "sgd", "rmsprop", "adagrad"],
-      },
-      "lr",
-      {
-        type: "number",
-        name: "lr",
-        default: 0.001,
-        min: 0.0001,
-        max: 0.5,
-        step: 0.0001,
-      },
-    ],
-    tooltip:
-      "⚙️ Prepares the model for training. Loss = how we measure mistakes. Optimizer = how we fix them. Learning rate = how big our steps are.",
-    xp: 20,
-    level: 2,
-  },
-  {
-    id: "train_nn",
-    category: "neural",
-    shape: "stack",
-    label: [
-      "train",
-      { type: "text", name: "model", default: "myNN", width: 55 },
-      "epochs",
-      { type: "number", name: "epochs", default: 10, min: 1, max: 100 },
-      "batch",
-      { type: "number", name: "batch", default: 32, min: 4, max: 256 },
-    ],
-    tooltip:
-      "🏋️ Runs real neural network training! Each epoch = one full pass through all training data. Watch the loss decrease!",
-    xp: 30,
-    level: 2,
-  },
-  {
     id: "plot_history",
-    category: "neural",
     shape: "stack",
     label: [
-      "plot training history of",
-      { type: "text", name: "model", default: "myNN", width: 75 },
+      "show training progress of",
+      { type: "model", name: "model", default: "my model", only: "nn" },
     ],
     tooltip:
-      "📈 Shows loss and accuracy curves from training epochs. Did the model keep improving?",
+      "📈 Draws how a neural network's mistakes shrank over its practice rounds. Did it keep getting better?",
+    xp: 15,
+    level: 2,
+  },
+
+  {
+    // A container: layer blocks go inside it, top to bottom, like a recipe
+    id: "neural_network",
+    shape: "c-block",
+    makes: "nn",
+    color: "#2563EB",
+    dark: "#1E3A8A",
+    label: [
+      "neural network",
+      { type: "text", name: "model", default: "myNN", width: 70 },
+      "practices",
+      { type: "number", name: "rounds", default: 50, min: 1, max: 300 },
+      "rounds",
+    ],
+    tooltip:
+      "🧠 Holds the layers of your neural network. Put layer blocks inside it. Data flows through them from top to bottom, and a last layer that picks the answer is added for you.",
+    xp: 20,
+    level: 2,
+  },
+  {
+    id: "linear_layer",
+    shape: "stack",
+    label: [
+      "linear layer",
+      { type: "number", name: "units", default: 16, min: 1, max: 256 },
+      "neurons",
+    ],
+    tooltip:
+      "🔲 A row of neurons. Each one looks at every number coming in, multiplies each by its own weight and adds them up. Training tunes those weights.",
     xp: 15,
     level: 2,
   },
   {
-    id: "predict_nn",
-    category: "neural",
+    id: "relu_layer",
+    shape: "stack",
+    label: ["ReLU"],
+    tooltip:
+      "📐 Turns negative numbers into 0 and lets positive ones through. That little bend lets the network learn curvy patterns. Put one after each linear layer.",
+    xp: 15,
+    level: 2,
+  },
+  {
+    id: "dropout_layer",
     shape: "stack",
     label: [
-      "predict using",
-      { type: "text", name: "model", default: "myNN", width: 55 },
-      "input",
-      { type: "text", name: "input", default: "1,0,1,0", width: 110 },
+      "dropout",
+      { type: "number", name: "rate", default: 20, min: 0, max: 80 },
+      "%",
     ],
     tooltip:
-      "🔮 Asks your trained network about one new example. Type its numbers in the same order as the dataset columns.",
-    xp: 15,
+      "💧 While practicing, switches off some neurons at random, so the network learns real patterns instead of memorizing answers.",
+    xp: 20,
+    level: 3,
+  },
+
+  {
+    id: "conv_layer",
+    shape: "stack",
+    label: [
+      "conv layer",
+      { type: "number", name: "filters", default: 8, min: 1, max: 32 },
+      "pattern finders",
+    ],
+    tooltip:
+      "🔍 For pictures. Slides tiny 3×3 windows across the picture, and each one learns to light up when it spots its pattern, like an edge or a corner.",
+    xp: 20,
     level: 3,
   },
   {
-    id: "show_model_summary",
-    category: "neural",
+    id: "pool_layer",
     shape: "stack",
-    label: [
-      "show summary of",
-      { type: "text", name: "model", default: "myNN", width: 75 },
-    ],
+    label: ["pool layer (shrink by half)"],
     tooltip:
-      "📋 Lists your network's layers and how many numbers (weights) it has to learn.",
-    xp: 10,
-    level: 2,
+      "🗜️ For pictures. Shrinks the picture by half, keeping the strongest signal from each 2×2 square. Put it after a conv layer.",
+    xp: 15,
+    level: 3,
   },
 
   // ══════════════════════════════════════════════════════════════════
@@ -548,7 +480,6 @@ NB.BLOCKS = [
   // ══════════════════════════════════════════════════════════════════
   {
     id: "load_image_url",
-    category: "vision",
     shape: "stack",
     label: [
       "load image from URL",
@@ -556,17 +487,16 @@ NB.BLOCKS = [
         type: "text",
         name: "url",
         default:
-          "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Cute_dog.jpg/320px-Cute_dog.jpg",
+          "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Cute_dog.jpg/330px-Cute_dog.jpg",
         width: 200,
       },
     ],
-    tooltip: "🖼️ Loads an image from the internet to analyze with vision AI.",
+    tooltip: "🖼️ Loads a picture from a link. Links from Wikimedia Commons work best, because some websites don't let other sites read their pictures.",
     xp: 15,
     level: 3,
   },
   {
     id: "load_sample_image",
-    category: "vision",
     shape: "stack",
     label: [
       "load sample image",
@@ -578,45 +508,42 @@ NB.BLOCKS = [
           "🐶 Dog",
           "🚗 Car",
           "🌸 Flower",
-          "🏠 House",
+          "🍕 Pizza",
           "🦋 Butterfly",
         ],
       },
     ],
-    tooltip: "📸 Loads a built-in sample image for testing computer vision.",
+    tooltip: "📸 Loads a real photo of a cat, dog, car, flower, pizza or butterfly.",
     xp: 10,
     level: 3,
   },
   {
     id: "classify_image",
-    category: "vision",
     shape: "stack",
     label: [
       "classify image using",
       {
         type: "dropdown",
         name: "model",
-        options: ["MobileNet (fast)", "EfficientNet (accurate)"],
+        options: ["MobileNet (fast)", "MobileNet (accurate)"],
       },
     ],
     tooltip:
-      "🏷️ Uses a pre-trained AI to identify what's in the image from 1000+ categories!",
+      "🏷️ Asks MobileNet, an AI that already learned from over a million photos, what's in the picture. It picks from 1,000 kinds of things.",
     xp: 25,
     level: 3,
   },
   {
     id: "detect_objects",
-    category: "vision",
     shape: "stack",
-    label: ["detect objects using COCO-SSD"],
+    label: ["find objects in the picture"],
     tooltip:
-      "🔍 Finds objects in the image and draws bounding boxes around them (80 object types).",
+      "🔍 Finds things in the picture and draws a box around each one. It knows 80 everyday things, like people, dogs, cars and pizza.",
     xp: 30,
     level: 4,
   },
   {
     id: "apply_filter",
-    category: "vision",
     shape: "stack",
     label: [
       "apply",
@@ -634,16 +561,15 @@ NB.BLOCKS = [
       },
       "filter",
     ],
-    tooltip: "🎨 Applies a visual transformation to the current image.",
+    tooltip: "🎨 Changes the picture's pixels, like making it gray or blurry. Try classifying it afterward to see if the AI is fooled.",
     xp: 10,
     level: 3,
   },
   {
     id: "show_image",
-    category: "vision",
     shape: "stack",
-    label: ["display image in AI Stage"],
-    tooltip: "🖼️ Shows the currently loaded image in the output panel.",
+    label: ["show image on the Stage"],
+    tooltip: "🖼️ Shows the current picture on the Stage.",
     xp: 5,
     level: 3,
   },
@@ -653,16 +579,16 @@ NB.BLOCKS = [
   // ══════════════════════════════════════════════════════════════════
   {
     id: "analyze_sentiment",
-    category: "nlp",
     shape: "stack",
     label: [
-      "analyze sentiment of",
+      "does",
       {
         type: "text",
         name: "text",
         default: "I love building AI projects!",
         width: 200,
       },
+      "sound happy or sad?",
     ],
     tooltip:
       "😊😐😢 Guesses whether a sentence sounds happy, sad, or neutral.",
@@ -671,10 +597,9 @@ NB.BLOCKS = [
   },
   {
     id: "tokenize_text",
-    category: "nlp",
     shape: "stack",
     label: [
-      "tokenize",
+      "split",
       { type: "text", name: "text", default: "Hello AI World", width: 160 },
       "into words",
     ],
@@ -685,17 +610,16 @@ NB.BLOCKS = [
   },
   {
     id: "classify_spam",
-    category: "nlp",
     shape: "stack",
     label: [
-      "classify",
+      "is",
       {
         type: "text",
         name: "text",
         default: "FREE PRIZE WINNER CLICK NOW",
         width: 180,
       },
-      "as spam/ham",
+      "spam?",
     ],
     tooltip:
       "📧 Checks a message for warning signs like \"FREE\" or \"CLICK NOW\" to guess if it is spam (junk) or ham (a normal message).",
@@ -704,10 +628,9 @@ NB.BLOCKS = [
   },
   {
     id: "word_frequency",
-    category: "nlp",
     shape: "stack",
     label: [
-      "show word frequency of",
+      "count the words in",
       {
         type: "text",
         name: "text",
@@ -722,12 +645,11 @@ NB.BLOCKS = [
   },
   {
     id: "encode_text",
-    category: "nlp",
     shape: "stack",
     label: [
-      "encode",
+      "turn",
       { type: "text", name: "text", default: "Hello AI", width: 130 },
-      "as numbers",
+      "into numbers",
     ],
     tooltip:
       "🔢 Turns each letter into a number. Computers can only learn from numbers, so text has to become numbers first.",
@@ -740,11 +662,11 @@ NB.BLOCKS = [
   // ══════════════════════════════════════════════════════════════════
   {
     id: "create_agent",
-    category: "rl",
     shape: "stack",
+    makes: "robot",
     label: [
-      "create RL agent named",
-      { type: "text", name: "agent", default: "myAgent", width: 85 },
+      "create robot named",
+      { type: "text", name: "agent", default: "myRobot", width: 85 },
     ],
     tooltip:
       "🤖 Creates a robot (an agent) that learns by trying things and getting points for good moves.",
@@ -753,10 +675,9 @@ NB.BLOCKS = [
   },
   {
     id: "set_env",
-    category: "rl",
     shape: "stack",
     label: [
-      "set environment to",
+      "robot world:",
       {
         type: "dropdown",
         name: "env",
@@ -764,20 +685,18 @@ NB.BLOCKS = [
       },
     ],
     tooltip:
-      "🌍 Sets the virtual environment where your agent will learn through trial and error.",
+      "🌍 Picks the world your robot explores: a small grid or a bigger maze, with walls and a goal.",
     xp: 15,
     level: 4,
   },
   {
     id: "set_reward",
-    category: "rl",
     shape: "stack",
     label: [
       "give",
-      { type: "text", name: "agent", default: "myAgent", width: 70 },
-      "reward",
+      { type: "robot", name: "agent", default: "my robot" },
       { type: "number", name: "reward", default: 10, min: -100, max: 100 },
-      "when",
+      "points when it",
       {
         type: "dropdown",
         name: "event",
@@ -791,28 +710,26 @@ NB.BLOCKS = [
   },
   {
     id: "train_agent",
-    category: "rl",
     shape: "stack",
     label: [
-      "train",
-      { type: "text", name: "agent", default: "myAgent", width: 70 },
-      "for",
+      "let",
+      { type: "robot", name: "agent", default: "my robot" },
+      "practice",
       { type: "number", name: "episodes", default: 200, min: 10, max: 2000 },
-      "episodes",
+      "rounds",
     ],
     tooltip:
-      "🏃 Runs many training episodes. The agent tries random actions at first, then gets smarter over time!",
+      "🏃 Lets your robot practice many rounds. At first it moves randomly, then it learns which moves earn points.",
     xp: 35,
     level: 4,
   },
   {
     id: "visualize_agent",
-    category: "rl",
     shape: "stack",
     label: [
-      "show",
-      { type: "text", name: "agent", default: "myAgent", width: 70 },
-      "navigating environment",
+      "watch",
+      { type: "robot", name: "agent", default: "my robot" },
+      "find its way",
     ],
     tooltip:
       "🎬 Shows your trained robot moving through its world, using what it learned.",
@@ -825,17 +742,15 @@ NB.BLOCKS = [
   // ══════════════════════════════════════════════════════════════════
   {
     id: "when_run",
-    category: "control",
     shape: "hat",
     label: ["🚀  when Run is clicked"],
     tooltip:
-      "▶ This is the START of your program. Everything below runs when you click the Run button!",
+      "▶ The start of your program. Everything snapped below it runs when you click Run.",
     xp: 5,
     level: 1,
   },
   {
     id: "repeat",
-    category: "control",
     shape: "c-block",
     label: [
       "repeat",
@@ -843,27 +758,25 @@ NB.BLOCKS = [
       "times",
     ],
     tooltip:
-      "🔁 Repeats all the blocks inside this loop the specified number of times.",
+      "🔁 Runs the blocks inside it this many times.",
     xp: 10,
     level: 1,
   },
   {
     id: "if_accuracy",
-    category: "control",
     shape: "c-block",
     label: [
-      "if last accuracy >",
+      "if test score >",
       { type: "number", name: "threshold", default: 80, min: 0, max: 100 },
       "%",
     ],
     tooltip:
-      "✅ Runs the inner blocks only if the last model accuracy was above your threshold.",
+      "✅ Runs the blocks inside only if your last test score was higher than this number.",
     xp: 15,
     level: 2,
   },
   {
     id: "wait",
-    category: "control",
     shape: "stack",
     label: [
       "wait",
@@ -882,23 +795,7 @@ NB.BLOCKS = [
     level: 1,
   },
   {
-    id: "set_var",
-    category: "control",
-    shape: "stack",
-    label: [
-      "set variable",
-      { type: "text", name: "name", default: "myVar", width: 75 },
-      "=",
-      { type: "text", name: "value", default: "0", width: 65 },
-    ],
-    tooltip:
-      "📦 Stores a value in a named variable for use later in your program.",
-    xp: 10,
-    level: 1,
-  },
-  {
     id: "print",
-    category: "control",
     shape: "stack",
     label: [
       "print",
@@ -911,7 +808,6 @@ NB.BLOCKS = [
   },
   {
     id: "stop_all",
-    category: "control",
     shape: "cap",
     label: ["⛔ stop program"],
     tooltip: "🛑 Immediately stops all running blocks.",
@@ -924,7 +820,6 @@ NB.BLOCKS = [
   // ══════════════════════════════════════════════════════════════════
   {
     id: "say",
-    category: "output",
     shape: "stack",
     label: [
       "say",
@@ -934,16 +829,15 @@ NB.BLOCKS = [
         default: "Hello! I am an AI! 🤖",
         width: 195,
       },
-      "in AI Stage",
+      "on the Stage",
     ],
     tooltip:
-      "💬 Shows a message on the Stage.",
+      "💬 Shows your message in a speech bubble on the Stage.",
     xp: 5,
     level: 1,
   },
   {
     id: "show_bar_chart",
-    category: "output",
     shape: "stack",
     label: [
       "show bar chart of",
@@ -951,56 +845,49 @@ NB.BLOCKS = [
         type: "dropdown",
         name: "data",
         options: [
-          "class distribution",
-          "accuracy history",
-          "prediction confidence",
-          "feature means",
-          "word frequency",
+          "how many of each kind",
+          "average of each column",
+          "test scores of my models",
         ],
       },
     ],
-    tooltip: "📊 Creates a colorful bar chart in the AI Stage.",
+    tooltip: "📊 Draws a bar chart on the Stage: how many examples of each kind, the average of each column, or the test scores of every model you made.",
     xp: 15,
     level: 1,
   },
   {
     id: "show_scatter",
-    category: "output",
     shape: "stack",
     label: [
-      "scatter plot  x col",
+      "scatter plot of columns",
       { type: "number", name: "x", default: 0, min: 0, max: 20 },
-      "y col",
+      "and",
       { type: "number", name: "y", default: 1, min: 0, max: 20 },
-      "color by label",
     ],
     tooltip:
-      "🔵 Shows a scatter plot of two features from your dataset, colored by label.",
+      "🔵 Draws two columns against each other as dots, colored by their kind. Column 0 is the first column.",
     xp: 15,
     level: 2,
   },
   {
     id: "show_result_card",
-    category: "output",
     shape: "stack",
     label: ["show last prediction as card"],
     tooltip:
-      "🃏 Displays the most recent prediction result in a stylish card format.",
+      "🃏 Shows your last prediction as a card with its answer and how sure the model was.",
     xp: 10,
     level: 2,
   },
   {
     id: "clear_stage",
-    category: "output",
     shape: "stack",
-    label: ["clear AI Stage"],
-    tooltip: "🧹 Clears all output from the AI Stage area.",
+    label: ["clear the Stage"],
+    tooltip: "🧹 Clears everything off the Stage.",
     xp: 5,
     level: 1,
   },
   {
     id: "play_sound",
-    category: "output",
     shape: "stack",
     label: [
       "play sound",
@@ -1016,11 +903,59 @@ NB.BLOCKS = [
         ],
       },
     ],
-    tooltip: "🔊 Plays a sound effect in the AI Stage.",
+    tooltip: "🔊 Plays a short sound, like a ding when training finishes.",
     xp: 5,
     level: 1,
   },
 ];
+
+// ─── Palette layout ──────────────────────────────────────────────────────────
+// One place that decides which category each block lives in, the order it
+// shows up in, and the small labels that split longer categories into groups.
+NB.PALETTE = {
+  data: [
+    { blocks: ["load_dataset", "show_dataset", "split_data", "normalize_data", "shuffle_dataset", "filter_dataset", "drop_column", "set_answer"] },
+  ],
+  models: [
+    { label: "Ready-made models", blocks: ["create_knn", "create_decision_tree", "create_linear_reg", "create_logistic_reg", "create_kmeans"] },
+    { label: "Build your own neural network", blocks: ["neural_network", "linear_layer", "relu_layer", "dropout_layer", "conv_layer", "pool_layer"] },
+  ],
+  train: [
+    { blocks: ["train_model", "show_accuracy", "predict_ml", "guess_drawing", "show_confusion_matrix", "compare_models"] },
+  ],
+  charts: [
+    { blocks: ["show_bar_chart", "show_scatter", "show_correlation_heatmap", "plot_history", "show_regression_line", "show_clusters", "show_roc_curve", "show_result_card"] },
+  ],
+  more: [
+    { label: "Pictures", blocks: ["load_sample_image", "load_image_url", "show_image", "apply_filter", "classify_image", "detect_objects"] },
+    { label: "Words", blocks: ["tokenize_text", "analyze_sentiment", "classify_spam", "word_frequency", "encode_text"] },
+    { label: "Robots", blocks: ["create_agent", "set_env", "set_reward", "train_agent", "visualize_agent"] },
+  ],
+  control: [
+    { blocks: ["when_run", "repeat", "if_accuracy", "wait", "print", "say", "play_sound", "clear_stage", "stop_all"] },
+  ],
+};
+
+// Apply the layout: set each block's category and group, and put NB.BLOCKS in
+// palette order. A block missing from the layout would never show up, so warn.
+(() => {
+  const order = [];
+  Object.entries(NB.PALETTE).forEach(([category, groups]) => {
+    groups.forEach((group) => {
+      group.blocks.forEach((id) => {
+        const def = NB.BLOCKS.find((b) => b.id === id);
+        if (!def) return console.warn(`Palette lists unknown block "${id}"`);
+        def.category = category;
+        def.group = group.label || null;
+        order.push(def);
+      });
+    });
+  });
+  NB.BLOCKS.filter((b) => !order.includes(b)).forEach((b) =>
+    console.warn(`Block "${b.id}" is not in the palette layout`),
+  );
+  NB.BLOCKS = order.concat(NB.BLOCKS.filter((b) => !order.includes(b)));
+})();
 
 // ─── Helper: look up a block definition by id ────────────────────────────────
 NB.getBlockDef = (id) => NB.BLOCKS.find((b) => b.id === id);

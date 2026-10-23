@@ -8,6 +8,68 @@
 window.NB = window.NB || {};
 
 NB.EXECUTOR = (() => {
+  // ── Shapes pictures ────────────────────────────────────────────────────────
+  // 300 small black-and-white pictures (16×16 pixels) of circles, squares and
+  // triangles, each a different size and in a different spot. Every row is
+  // 256 pixel brightnesses from 0 (dark) to 1 (bright), then the shape's name.
+  // A fixed seed means every student gets the same pictures.
+  function seededRandom(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function makeShapesDataset(count = 300, size = 16) {
+    const rand = seededRandom(20261022);
+    const kinds = ["circle", "square", "triangle"];
+    const inside = {
+      circle: (x, y, cx, cy, r) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r,
+      square: (x, y, cx, cy, r) => Math.abs(x - cx) <= r * 0.85 && Math.abs(y - cy) <= r * 0.85,
+      triangle: (x, y, cx, cy, r) => {
+        // Points up: top corner, then the two bottom corners
+        const top = cy - r, bottom = cy + r * 0.8;
+        if (y < top || y > bottom) return false;
+        const halfWidth = (r * (y - top)) / (bottom - top);
+        return Math.abs(x - cx) <= halfWidth;
+      },
+    };
+    const data = [];
+    for (let n = 0; n < count; n++) {
+      const kind = kinds[n % kinds.length];
+      const r = 3.5 + rand() * 3;
+      const cx = r + 0.5 + rand() * (size - 2 * r - 1);
+      const cy = r + 0.5 + rand() * (size - 2 * r - 1);
+      const brightness = 0.75 + rand() * 0.25;
+      const row = [];
+      for (let py = 0; py < size; py++) {
+        for (let px = 0; px < size; px++) {
+          // Look at 4×4 spots inside each pixel so edges come out smooth
+          let hits = 0;
+          for (let sy = 0; sy < 4; sy++) {
+            for (let sx = 0; sx < 4; sx++) {
+              if (inside[kind](px + (sx + 0.5) / 4, py + (sy + 0.5) / 4, cx, cy, r)) hits++;
+            }
+          }
+          const noise = (rand() - 0.5) * 0.12;
+          row.push(Math.round(Math.min(1, Math.max(0, (hits / 16) * brightness + noise)) * 100) / 100);
+        }
+      }
+      row.push(kind);
+      data.push(row);
+    }
+    return {
+      name: "Shapes (pictures)",
+      headers: [...Array.from({ length: size * size }, (_, i) => `pixel_${i + 1}`), "shape"],
+      data,
+      image: { width: size, height: size },
+    };
+  }
+
   // ── Built-in Datasets ──────────────────────────────────────────────────────
   const DATASETS = {
     "Iris Flowers": {
@@ -172,60 +234,414 @@ NB.EXECUTOR = (() => {
         [5.9, 3.0, 5.1, 1.8, "virginica"],
       ],
     },
+    // Real Titanic passengers: the first 400 people with a recorded age in
+    // the train.csv of Kaggle's "Titanic - Machine Learning from Disaster"
+    // (passengers 1 to 502, skipping the 102 with no age). Fares are in
+    // pounds, rounded to one decimal, and so are babies' ages.
     "Titanic Survival": {
       name: "Titanic Survival",
       headers: ["pclass", "age", "fare", "sex_male", "survived"],
       data: [
-        [1, 29, 211.3, 0, 1],
-        [1, 0.9, 151.5, 1, 1],
-        [1, 2, 151.5, 0, 0],
-        [1, 30, 151.5, 1, 0],
-        [1, 25, 151.5, 0, 0],
-        [1, 48, 26.6, 1, 1],
-        [1, 63, 77.0, 0, 0],
-        [1, 39, 0, 1, 0],
-        [1, 58, 512.3, 0, 1],
-        [1, 71, 49.5, 1, 0],
-        [2, 34, 13.0, 1, 0],
-        [2, 31, 18.0, 0, 1],
-        [2, 11, 26.0, 0, 1],
-        [2, 0.3, 18.5, 0, 1],
-        [2, 27, 13.0, 1, 0],
-        [2, 8, 26.0, 0, 1],
-        [2, 0.7, 29.1, 0, 1],
-        [2, 13, 19.9, 0, 0],
-        [2, 16, 36.8, 0, 0],
-        [2, 40, 13.0, 1, 0],
-        [3, 20, 7.9, 1, 0],
         [3, 22, 7.3, 1, 0],
+        [1, 38, 71.3, 0, 1],
+        [3, 26, 7.9, 0, 1],
+        [1, 35, 53.1, 0, 1],
         [3, 35, 8.1, 1, 0],
-        [3, 28, 7.9, 1, 0],
-        [3, 9, 21.1, 0, 1],
-        [3, 18, 8.3, 0, 1],
+        [1, 54, 51.9, 1, 0],
+        [3, 2, 21.1, 1, 0],
+        [3, 27, 11.1, 0, 1],
+        [2, 14, 30.1, 0, 1],
         [3, 4, 16.7, 0, 1],
-        [3, 26, 7.3, 1, 0],
-        [3, 29, 7.9, 1, 1],
-        [3, 30, 7.9, 0, 0],
-        [1, 55, 30.5, 1, 0],
-        [1, 47, 34.0, 1, 1],
-        [1, 37, 29.7, 1, 1],
-        [1, 70, 71.0, 1, 0],
-        [1, 45, 83.5, 0, 1],
-        [2, 24, 13.0, 1, 0],
-        [2, 44, 26.0, 0, 0],
-        [2, 21, 11.5, 1, 0],
-        [2, 50, 13.0, 1, 0],
-        [2, 36, 12.9, 0, 0],
+        [1, 58, 26.6, 0, 1],
+        [3, 20, 8.1, 1, 0],
+        [3, 39, 31.3, 1, 0],
+        [3, 14, 7.9, 0, 0],
+        [2, 55, 16.0, 0, 1],
+        [3, 2, 29.1, 1, 0],
+        [3, 31, 18.0, 0, 0],
+        [2, 35, 26.0, 1, 0],
+        [2, 34, 13.0, 1, 1],
+        [3, 15, 8.0, 0, 1],
+        [1, 28, 35.5, 1, 1],
+        [3, 8, 21.1, 0, 0],
+        [3, 38, 31.4, 0, 1],
+        [1, 19, 263.0, 1, 0],
+        [1, 40, 27.7, 1, 0],
+        [2, 66, 10.5, 1, 0],
+        [1, 28, 82.2, 1, 0],
+        [1, 42, 52.0, 1, 0],
+        [3, 21, 8.1, 1, 0],
+        [3, 18, 18.0, 0, 0],
+        [3, 14, 11.2, 0, 1],
+        [3, 40, 9.5, 0, 0],
+        [2, 27, 21.0, 0, 0],
+        [2, 3, 41.6, 0, 1],
+        [3, 19, 7.9, 0, 1],
+        [3, 18, 17.8, 0, 0],
+        [3, 7, 39.7, 1, 0],
+        [3, 21, 7.8, 1, 0],
+        [1, 49, 76.7, 0, 1],
+        [2, 29, 26.0, 0, 1],
+        [1, 65, 62.0, 1, 0],
+        [2, 21, 10.5, 0, 1],
+        [3, 28.5, 7.2, 1, 0],
+        [2, 5, 27.8, 0, 1],
+        [3, 11, 46.9, 1, 0],
+        [3, 22, 7.2, 1, 0],
+        [1, 38, 80.0, 0, 1],
+        [1, 45, 83.5, 1, 0],
+        [3, 4, 27.9, 1, 0],
+        [2, 29, 10.5, 0, 1],
+        [3, 19, 8.2, 1, 0],
+        [3, 17, 7.9, 0, 1],
+        [3, 26, 8.7, 1, 0],
+        [2, 32, 10.5, 1, 0],
+        [3, 16, 46.9, 0, 0],
+        [2, 21, 73.5, 1, 0],
+        [3, 26, 14.5, 1, 0],
+        [3, 32, 56.5, 1, 1],
+        [3, 25, 7.7, 1, 0],
+        [2, 0.8, 29.0, 1, 1],
+        [3, 30, 12.5, 0, 1],
+        [3, 22, 9.0, 1, 0],
+        [3, 29, 9.5, 1, 1],
+        [1, 28, 47.1, 1, 0],
+        [2, 17, 10.5, 0, 1],
+        [3, 33, 15.9, 0, 1],
+        [3, 16, 34.4, 1, 0],
+        [1, 23, 263.0, 0, 1],
+        [3, 24, 8.1, 1, 0],
+        [3, 29, 8.1, 1, 0],
+        [3, 20, 7.9, 1, 0],
+        [1, 46, 61.2, 1, 0],
+        [3, 26, 20.6, 1, 0],
+        [3, 59, 7.3, 1, 0],
+        [1, 71, 34.7, 1, 0],
+        [1, 23, 63.4, 1, 1],
+        [2, 34, 23.0, 0, 1],
+        [2, 34, 26.0, 1, 0],
+        [3, 28, 7.9, 0, 0],
+        [1, 21, 77.3, 1, 0],
+        [3, 33, 8.7, 1, 0],
+        [3, 37, 7.9, 1, 0],
+        [3, 28, 7.9, 1, 0],
+        [3, 21, 7.7, 0, 1],
+        [3, 38, 7.9, 1, 0],
+        [1, 47, 52.0, 1, 0],
+        [3, 14.5, 14.5, 0, 0],
+        [3, 22, 8.1, 1, 0],
+        [3, 20, 9.8, 0, 0],
+        [3, 17, 14.5, 0, 0],
+        [3, 21, 7.9, 1, 0],
+        [3, 70.5, 7.8, 1, 0],
+        [2, 29, 21.0, 1, 0],
+        [1, 24, 247.5, 1, 0],
+        [3, 2, 31.3, 0, 0],
+        [2, 21, 73.5, 1, 0],
+        [2, 32.5, 30.1, 1, 0],
+        [2, 32.5, 13.0, 0, 1],
+        [1, 54, 77.3, 1, 0],
+        [3, 12, 11.2, 1, 1],
+        [3, 24, 7.1, 1, 1],
+        [3, 45, 7.0, 1, 0],
+        [3, 33, 7.9, 1, 0],
+        [3, 20, 7.1, 1, 0],
+        [3, 47, 14.5, 0, 0],
+        [2, 29, 26.0, 0, 1],
+        [2, 25, 13.0, 1, 0],
+        [2, 23, 15.0, 1, 0],
+        [1, 19, 26.3, 0, 1],
+        [1, 37, 53.1, 1, 0],
         [3, 16, 9.2, 1, 0],
+        [1, 24, 79.2, 1, 0],
+        [3, 22, 7.8, 0, 1],
+        [3, 24, 15.9, 0, 1],
+        [3, 19, 6.8, 1, 0],
+        [2, 18, 11.5, 1, 0],
+        [2, 19, 36.8, 1, 0],
+        [3, 27, 7.8, 1, 1],
+        [3, 9, 34.4, 0, 0],
+        [2, 36.5, 26.0, 1, 0],
+        [2, 42, 13.0, 1, 0],
+        [2, 51, 12.5, 1, 0],
+        [1, 22, 66.6, 0, 1],
+        [3, 55.5, 8.1, 1, 0],
+        [3, 40.5, 14.5, 1, 0],
+        [1, 51, 61.4, 1, 0],
+        [3, 16, 7.7, 0, 1],
+        [3, 30, 8.1, 1, 0],
+        [3, 44, 16.1, 1, 0],
+        [2, 40, 15.8, 0, 1],
+        [3, 26, 7.8, 1, 0],
+        [3, 17, 8.7, 1, 0],
+        [3, 1, 39.7, 1, 0],
+        [3, 9, 20.5, 1, 1],
+        [3, 45, 27.9, 0, 0],
+        [3, 28, 56.5, 1, 0],
+        [1, 61, 33.5, 1, 0],
+        [3, 4, 29.1, 1, 0],
+        [3, 1, 11.1, 0, 1],
+        [3, 21, 7.9, 1, 0],
+        [1, 56, 30.7, 1, 0],
         [3, 18, 7.9, 1, 0],
+        [1, 50, 28.7, 0, 0],
+        [2, 30, 13.0, 1, 0],
+        [3, 36, 0.0, 1, 0],
+        [3, 9, 31.4, 1, 0],
+        [2, 1, 39.0, 1, 1],
+        [3, 4, 22.0, 0, 1],
+        [1, 45, 26.6, 1, 1],
+        [3, 40, 15.5, 1, 0],
+        [3, 36, 7.9, 1, 0],
+        [2, 32, 13.0, 0, 1],
+        [2, 19, 13.0, 1, 0],
+        [3, 19, 7.9, 0, 1],
+        [2, 3, 26.0, 1, 1],
+        [1, 44, 27.7, 0, 1],
+        [1, 58, 146.5, 0, 1],
+        [3, 42, 8.4, 1, 0],
+        [2, 24, 13.0, 0, 0],
+        [3, 28, 9.5, 1, 0],
+        [3, 34, 6.5, 1, 0],
+        [3, 45.5, 7.2, 1, 0],
+        [3, 18, 8.1, 1, 1],
+        [3, 2, 10.5, 0, 0],
+        [3, 32, 15.9, 1, 0],
+        [3, 26, 18.8, 1, 1],
+        [3, 16, 7.8, 0, 1],
+        [1, 40, 31.0, 1, 1],
+        [3, 24, 7.1, 1, 0],
+        [2, 35, 21.0, 0, 1],
         [3, 22, 7.3, 1, 0],
+        [2, 30, 13.0, 1, 0],
+        [1, 31, 113.3, 0, 1],
+        [3, 27, 7.9, 0, 1],
+        [2, 42, 27.0, 1, 0],
+        [1, 32, 76.3, 0, 1],
+        [2, 30, 10.5, 1, 0],
+        [3, 16, 8.1, 1, 1],
+        [2, 27, 13.0, 1, 0],
+        [3, 51, 8.1, 1, 0],
+        [1, 38, 90.0, 1, 1],
+        [3, 22, 9.4, 1, 0],
+        [2, 19, 10.5, 1, 1],
+        [3, 20.5, 7.3, 1, 0],
+        [2, 18, 13.0, 1, 0],
+        [1, 35, 83.5, 0, 1],
+        [3, 29, 7.8, 1, 0],
+        [2, 59, 13.5, 1, 0],
+        [3, 5, 31.4, 0, 1],
+        [2, 24, 10.5, 1, 0],
+        [2, 44, 26.0, 1, 0],
+        [2, 8, 26.3, 0, 1],
+        [2, 19, 10.5, 1, 0],
+        [2, 33, 12.3, 1, 0],
+        [2, 29, 10.5, 1, 0],
+        [3, 22, 7.1, 1, 0],
+        [3, 30, 7.2, 1, 0],
+        [1, 44, 90.0, 1, 0],
+        [3, 25, 7.8, 0, 0],
+        [2, 24, 14.5, 0, 1],
+        [1, 37, 52.6, 1, 1],
+        [2, 54, 26.0, 1, 0],
+        [3, 29, 10.5, 0, 0],
+        [1, 62, 26.6, 1, 0],
+        [3, 30, 16.1, 1, 0],
+        [3, 41, 20.2, 0, 0],
+        [3, 29, 15.2, 0, 1],
+        [1, 30, 86.5, 0, 1],
+        [1, 35, 512.3, 0, 1],
+        [2, 50, 26.0, 0, 1],
+        [3, 3, 31.4, 1, 1],
+        [1, 52, 79.7, 1, 0],
+        [1, 40, 0.0, 1, 0],
+        [2, 36, 10.5, 1, 0],
+        [3, 16, 39.7, 1, 0],
+        [3, 25, 7.8, 1, 1],
+        [1, 58, 153.5, 0, 1],
+        [1, 35, 135.6, 0, 1],
+        [3, 25, 0.0, 1, 1],
+        [2, 41, 19.5, 0, 1],
+        [1, 37, 29.7, 1, 0],
+        [1, 63, 78.0, 0, 1],
+        [3, 45, 7.8, 0, 0],
+        [3, 7, 29.1, 1, 0],
+        [3, 35, 20.3, 0, 1],
+        [3, 65, 7.8, 1, 0],
+        [3, 28, 7.9, 1, 0],
+        [3, 16, 9.5, 1, 0],
+        [3, 19, 8.1, 1, 1],
+        [3, 33, 8.7, 1, 0],
+        [3, 30, 9.5, 1, 1],
+        [3, 22, 7.9, 1, 0],
+        [2, 42, 13.0, 1, 1],
+        [3, 22, 7.8, 0, 1],
+        [1, 26, 78.9, 0, 1],
+        [1, 19, 91.1, 0, 1],
+        [2, 36, 12.9, 1, 0],
+        [3, 24, 8.9, 0, 0],
+        [3, 24, 7.9, 1, 0],
+        [3, 23.5, 7.2, 1, 0],
+        [1, 2, 151.6, 0, 0],
+        [1, 50, 247.5, 0, 1],
+        [3, 19, 0.0, 1, 0],
+        [1, 0.9, 151.6, 1, 1],
+        [1, 17, 108.9, 0, 1],
+        [2, 30, 24.0, 1, 0],
+        [1, 30, 56.9, 0, 1],
+        [1, 24, 83.2, 0, 1],
+        [1, 18, 262.4, 0, 1],
+        [2, 26, 26.0, 0, 0],
+        [3, 28, 7.9, 1, 0],
+        [2, 43, 26.3, 1, 0],
+        [3, 26, 7.9, 0, 1],
+        [2, 24, 26.0, 0, 1],
+        [2, 54, 14.0, 1, 0],
+        [1, 31, 164.9, 0, 1],
+        [1, 40, 134.5, 0, 1],
+        [3, 22, 7.3, 1, 0],
+        [3, 27, 7.9, 1, 0],
+        [2, 30, 12.4, 0, 1],
+        [2, 22, 29.0, 0, 1],
+        [1, 36, 135.6, 0, 1],
+        [3, 61, 6.2, 1, 0],
+        [2, 36, 13.0, 0, 1],
+        [3, 31, 20.5, 0, 1],
+        [1, 16, 58.0, 0, 1],
+        [1, 45.5, 28.5, 1, 0],
+        [1, 38, 153.5, 1, 0],
+        [3, 16, 18.0, 1, 0],
+        [1, 29, 66.6, 1, 0],
+        [1, 41, 134.5, 0, 1],
+        [3, 45, 8.1, 1, 1],
+        [1, 45, 35.5, 1, 0],
+        [2, 2, 26.0, 1, 1],
+        [1, 24, 263.0, 0, 1],
+        [2, 28, 13.0, 1, 0],
+        [2, 25, 13.0, 1, 0],
+        [2, 36, 13.0, 1, 0],
+        [2, 24, 13.0, 0, 1],
+        [2, 40, 13.0, 0, 1],
+        [3, 3, 15.9, 1, 1],
+        [3, 42, 8.7, 1, 0],
         [3, 23, 9.2, 1, 0],
-        [3, 0.8, 29.1, 0, 1],
-        [1, 52, 78.3, 0, 1],
-        [1, 43, 26.0, 1, 0],
-        [3, 24, 7.5, 0, 0],
-        [3, 27, 7.2, 1, 0],
-        [3, 15, 14.5, 0, 1],
+        [3, 15, 7.2, 1, 0],
+        [3, 25, 17.8, 1, 0],
+        [3, 28, 9.5, 1, 0],
+        [1, 22, 55.0, 0, 1],
+        [2, 38, 13.0, 0, 0],
+        [3, 40, 27.9, 1, 0],
+        [2, 29, 27.7, 1, 0],
+        [3, 45, 14.5, 0, 0],
+        [3, 35, 7.1, 1, 0],
+        [3, 30, 7.3, 1, 0],
+        [1, 60, 75.3, 0, 1],
+        [1, 24, 69.3, 0, 1],
+        [1, 25, 55.4, 1, 1],
+        [3, 18, 6.5, 1, 0],
+        [3, 19, 8.1, 1, 0],
+        [1, 22, 135.6, 1, 0],
+        [3, 3, 21.1, 0, 0],
+        [3, 22, 7.3, 0, 1],
+        [1, 27, 211.5, 1, 0],
+        [3, 20, 4.0, 1, 0],
+        [3, 19, 7.8, 1, 0],
+        [1, 42, 227.5, 0, 1],
+        [3, 1, 15.7, 0, 1],
+        [3, 32, 7.9, 1, 0],
+        [1, 35, 52.0, 0, 1],
+        [2, 18, 73.5, 1, 0],
+        [3, 1, 46.9, 1, 0],
+        [2, 36, 13.0, 0, 1],
+        [2, 17, 12.0, 0, 1],
+        [1, 36, 120.0, 1, 1],
+        [3, 21, 7.8, 1, 1],
+        [3, 28, 7.9, 1, 0],
+        [1, 23, 113.3, 0, 1],
+        [3, 24, 16.7, 0, 1],
+        [3, 22, 7.8, 1, 0],
+        [3, 31, 7.9, 0, 0],
+        [2, 46, 26.0, 1, 0],
+        [2, 23, 10.5, 1, 0],
+        [2, 28, 12.7, 0, 1],
+        [3, 39, 7.9, 1, 1],
+        [3, 26, 8.1, 1, 0],
+        [3, 21, 9.8, 0, 0],
+        [3, 28, 15.9, 1, 0],
+        [3, 20, 8.7, 0, 0],
+        [2, 34, 21.0, 1, 0],
+        [3, 51, 7.8, 1, 0],
+        [2, 3, 18.8, 1, 1],
+        [3, 21, 7.8, 1, 0],
+        [1, 33, 90.0, 0, 1],
+        [3, 44, 7.9, 1, 1],
+        [2, 34, 32.5, 0, 1],
+        [2, 18, 13.0, 0, 1],
+        [2, 30, 13.0, 1, 0],
+        [3, 10, 24.2, 0, 0],
+        [3, 21, 7.7, 1, 0],
+        [3, 29, 7.9, 1, 0],
+        [3, 28, 14.4, 0, 0],
+        [3, 18, 20.2, 1, 0],
+        [2, 28, 26.0, 0, 1],
+        [2, 19, 26.0, 0, 1],
+        [3, 32, 8.1, 1, 1],
+        [1, 28, 26.6, 1, 1],
+        [2, 42, 26.0, 0, 1],
+        [3, 17, 7.1, 1, 0],
+        [1, 50, 55.9, 1, 0],
+        [1, 14, 120.0, 0, 1],
+        [3, 21, 34.4, 0, 0],
+        [2, 24, 18.8, 0, 1],
+        [1, 64, 263.0, 1, 0],
+        [2, 31, 10.5, 1, 0],
+        [2, 45, 26.3, 0, 1],
+        [3, 20, 9.5, 1, 0],
+        [3, 25, 7.8, 1, 0],
+        [2, 28, 13.0, 0, 1],
+        [1, 4, 81.9, 1, 1],
+        [2, 13, 19.5, 0, 1],
+        [1, 34, 26.6, 1, 1],
+        [3, 5, 19.3, 0, 1],
+        [1, 52, 30.5, 1, 1],
+        [2, 36, 27.8, 1, 0],
+        [1, 30, 27.8, 1, 0],
+        [1, 49, 89.1, 1, 1],
+        [3, 29, 7.9, 1, 1],
+        [1, 65, 26.6, 1, 0],
+        [2, 50, 10.5, 0, 1],
+        [1, 48, 26.6, 1, 1],
+        [3, 34, 8.1, 1, 0],
+        [1, 47, 38.5, 1, 0],
+        [2, 48, 13.0, 1, 0],
+        [3, 38, 7.1, 1, 0],
+        [1, 56, 26.6, 1, 0],
+        [3, 0.8, 19.3, 0, 1],
+        [3, 38, 8.7, 1, 0],
+        [2, 33, 27.8, 0, 1],
+        [2, 23, 13.8, 0, 1],
+        [3, 22, 9.8, 0, 0],
+        [2, 34, 21.0, 1, 0],
+        [3, 29, 7.0, 1, 0],
+        [3, 22, 7.5, 1, 0],
+        [3, 2, 12.3, 0, 1],
+        [3, 9, 46.9, 1, 0],
+        [3, 50, 8.1, 1, 0],
+        [3, 63, 9.6, 0, 1],
+        [1, 25, 91.1, 1, 1],
+        [1, 35, 90.0, 0, 1],
+        [1, 58, 29.7, 1, 0],
+        [3, 30, 8.1, 1, 0],
+        [3, 9, 15.9, 1, 1],
+        [3, 21, 7.3, 1, 0],
+        [1, 55, 30.5, 1, 0],
+        [1, 71, 49.5, 1, 0],
+        [3, 21, 8.1, 1, 0],
+        [1, 54, 78.3, 0, 1],
+        [1, 25, 151.6, 0, 0],
+        [3, 24, 7.8, 1, 0],
+        [3, 17, 8.7, 1, 0],
+        [3, 21, 7.8, 0, 0],
       ],
     },
     "House Prices": {
@@ -297,45 +713,120 @@ NB.EXECUTOR = (() => {
         [7, 5, 3, 5, 3, 1],
       ],
     },
-    "MNIST Digits (100 samples)": {
-      name: "MNIST Digits (100 samples)",
-      headers: [
-        "pixel_mean",
-        "pixel_std",
-        "quadrant_tl",
-        "quadrant_tr",
-        "quadrant_bl",
-        "quadrant_br",
-        "symmetry",
-        "label",
-      ],
-      data: Array.from({ length: 100 }, (_, i) => {
-        const label = i % 10;
-        const base = label * 25 + 50;
-        return [
-          Math.round(base + (Math.random() - 0.5) * 40),
-          Math.round(40 + Math.random() * 30),
-          Math.round(base * 0.9 + Math.random() * 30),
-          Math.round(base * 1.1 + Math.random() * 30),
-          Math.round(base * 0.85 + Math.random() * 30),
-          Math.round(base * 1.05 + Math.random() * 30),
-          +(0.3 + Math.random() * 0.6).toFixed(2),
-          label,
-        ];
-      }),
-    },
+    "Shapes (pictures)": makeShapesDataset(),
   };
 
-  // Sample images for vision demos — using picsum.photos (CORS-friendly, reliable)
-  // Each image is a stable seed so the same image always appears for each category
+  // Column names of a built-in dataset, for the column menus in blocks.
+  // Picture datasets have only pixel columns, so they list none.
+  NB.datasetColumns = (name) => (DATASETS[name] && !DATASETS[name].image ? [...DATASETS[name].headers] : []);
+
+  // ── The student's own data ────────────────────────────────────────────────
+  // "My drawings" are pictures from the drawing pad, saved on the load block
+  // as one string per picture: a digit per pixel, 0 dark to 9 bright.
+  const DRAW_SIZE = 16;
+
+  function drawingsDataset(drawings) {
+    const kinds = (drawings?.kinds || [])
+      .map((k, i) => ({ name: String(k.name ?? "").trim() || `kind ${i + 1}`, pics: (k.pics || []).filter((p) => String(p).length === DRAW_SIZE * DRAW_SIZE) }))
+      .filter((k) => k.pics.length);
+    // Take turns between kinds, so "show the data" shows every kind
+    const data = [];
+    const longest = Math.max(0, ...kinds.map((k) => k.pics.length));
+    for (let i = 0; i < longest; i++) {
+      kinds.forEach((k) => {
+        if (k.pics[i]) data.push([...String(k.pics[i])].map((d) => +d / 9).concat(k.name));
+      });
+    }
+    return {
+      name: "My drawings",
+      headers: [...Array.from({ length: DRAW_SIZE * DRAW_SIZE }, (_, i) => `pixel_${i + 1}`), "kind"],
+      data,
+      image: { width: DRAW_SIZE, height: DRAW_SIZE },
+      kinds,
+    };
+  }
+
+  // Sample photos for the picture blocks: real photos from Wikimedia Commons,
+  // which lets other websites read its pictures (so the AI can look at them).
+  // 330px is one of Wikimedia's standard sizes; other sizes get refused.
+  const wikimedia = (path) =>
+    `https://upload.wikimedia.org/wikipedia/commons/thumb/${path}/330px-${path.split("/").pop()}`;
   const SAMPLE_IMAGES = {
-    "🐱 Cat": "https://cataas.com/cat?width=320&height=240",
-    "🐶 Dog": "https://placedog.net/320/240?random=1",
-    "🚗 Car": "https://picsum.photos/seed/car42/320/240",
-    "🌸 Flower": "https://picsum.photos/seed/flower77/320/240",
-    "🏠 House": "https://picsum.photos/seed/house15/320/240",
-    "🦋 Butterfly": "https://picsum.photos/seed/butterfly33/320/240",
+    "🐱 Cat": wikimedia("4/4d/Cat_November_2010-1a.jpg"),
+    "🐶 Dog": wikimedia("4/43/Cute_dog.jpg"),
+    "🚗 Car": wikimedia("9/98/HK_CWB_Summer_St_Paul%27s_Hospital_open_carpark_%E6%9E%97%E5%AF%B6%E5%A0%85%E5%B0%BC_Lamborghini_in_red_view_DSS_RC.JPG"),
+    "🌸 Flower": wikimedia("8/87/Daisy_flower_close_up.jpg"),
+    "🍕 Pizza": wikimedia("3/35/Gabacool_Provisions_-_July_2024_-_Sarah_Stierch_07.jpg"),
+    "🦋 Butterfly": wikimedia("b/b5/Monarch_Butterfly_Danaus_plexippus_on_Echinacea_purpurea_2800px.jpg"),
   };
+
+  // The picture AIs are real pretrained models, downloaded the first time
+  // they're used (the browser keeps them after that).
+  const MODEL_SCRIPTS = {
+    mobilenet: "https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js",
+    cocoSsd: "https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js",
+  };
+  const scriptLoads = {};
+  function loadScript(src) {
+    if (!scriptLoads[src]) {
+      scriptLoads[src] = new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => {
+          delete scriptLoads[src];
+          reject(new Error("download failed"));
+        };
+        document.head.appendChild(el);
+      });
+    }
+    return scriptLoads[src];
+  }
+  const aiModels = {};
+  function getMobileNet(accurate) {
+    const key = accurate ? "mobilenet-big" : "mobilenet";
+    if (!aiModels[key]) {
+      V.log("⏳ Downloading the picture AI. The first time takes a little while...", "info");
+      aiModels[key] = loadScript(MODEL_SCRIPTS.mobilenet)
+        .then(() => window.mobilenet.load({ version: 2, alpha: accurate ? 1.0 : 0.5 }))
+        .catch((e) => {
+          delete aiModels[key];
+          throw e;
+        });
+    }
+    return aiModels[key];
+  }
+  function getObjectFinder() {
+    if (!aiModels.coco) {
+      V.log("⏳ Downloading the object finder. The first time can take a minute...", "info");
+      aiModels.coco = loadScript(MODEL_SCRIPTS.cocoSsd)
+        .then(() => window.cocoSsd.load({ base: "lite_mobilenet_v2" }))
+        .catch((e) => {
+          delete aiModels.coco;
+          throw e;
+        });
+    }
+    return aiModels.coco;
+  }
+  // Loads a picture so the AI is allowed to read its pixels
+  function loadImageElement(src, timeoutMs = 15000) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      const timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+      img.onload = () => {
+        clearTimeout(timer);
+        resolve(img);
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("blocked"));
+      };
+      img.src = src;
+    });
+  }
+  const CANT_READ_PICTURE =
+    "⚠️ The AI can't read that picture. Some websites don't let other sites use their pictures. Try a sample image, or a picture link from Wikimedia Commons.";
 
   // Emoji-rendered canvas fallback images (always work, no network needed)
   const SAMPLE_IMAGE_EMOJIS = {
@@ -343,7 +834,7 @@ NB.EXECUTOR = (() => {
     "🐶 Dog": "🐶",
     "🚗 Car": "🚗",
     "🌸 Flower": "🌸",
-    "🏠 House": "🏠",
+    "🍕 Pizza": "🍕",
     "🦋 Butterfly": "🦋",
   };
 
@@ -434,8 +925,10 @@ NB.EXECUTOR = (() => {
 
   // ── Decision Tree (simple CART) ────────────────────────────────────────────
   class DecisionTreeClassifier {
-    constructor() {
+    // maxDepth: the most yes/no questions it asks about any one example
+    constructor(maxDepth = 5) {
       this.tree = null;
+      this.maxDepth = maxDepth;
     }
     train(X, Y) {
       this.tree = this._buildTree(X, Y, 0);
@@ -449,7 +942,7 @@ NB.EXECUTOR = (() => {
       );
     }
     _buildTree(X, Y, depth) {
-      if (depth >= 5 || new Set(Y).size === 1 || Y.length < 5) {
+      if (depth >= this.maxDepth || new Set(Y).size === 1 || Y.length < 5) {
         const counts = {};
         Y.forEach((y) => (counts[y] = (counts[y] || 0) + 1));
         return {
@@ -519,50 +1012,82 @@ NB.EXECUTOR = (() => {
   }
 
   // ── Linear Regression ────────────────────────────────────────────────────
+  // Finds the best straight line directly (least squares) instead of nudging
+  // toward it step by step. Step-by-step fitting blows up on big unscaled
+  // numbers like house sizes; solving it directly is exact and can't.
   class LinearRegression {
     constructor() {
       this.weights = null;
       this.bias = 0;
     }
-    train(X, Y, lr = 0.01, epochs = 100) {
-      // train from numeric feature matrix X and numeric target Y
+    train(X, Y) {
       const n = X.length,
         f = X[0].length;
-      this.weights = new Array(f).fill(0);
-      this.bias = 0;
-      for (let e = 0; e < epochs; e++) {
-        const preds = X.map((x) =>
-          x.reduce((s, v, i) => s + v * this.weights[i], this.bias),
-        );
-        const dW = new Array(f).fill(0);
-        let dB = 0;
-        preds.forEach((p, i) => {
-          const err = p - Y[i];
-          X[i].forEach((v, j) => (dW[j] += (err * v) / n));
-          dB += err / n;
-        });
-        this.weights = this.weights.map((w, i) => w - lr * dW[i]);
-        this.bias -= lr * dB;
+      // Solve (AᵀA + λI) w = Aᵀy, where A is X with a column of 1s for the bias.
+      // The tiny λ keeps it solvable when two columns say the same thing.
+      const A = X.map((x) => [...x.map(Number), 1]);
+      const size = f + 1;
+      const M = Array.from({ length: size }, () => new Array(size).fill(0));
+      const v = new Array(size).fill(0);
+      for (let r = 0; r < n; r++) {
+        for (let a = 0; a < size; a++) {
+          v[a] += A[r][a] * Y[r];
+          for (let b = 0; b < size; b++) M[a][b] += A[r][a] * A[r][b];
+        }
       }
+      const scale = Math.max(1, ...M.map((row, k) => Math.abs(row[k])));
+      for (let k = 0; k < f; k++) M[k][k] += 1e-9 * scale;
+      const w = solveLinearSystem(M, v);
+      this.weights = w.slice(0, f);
+      this.bias = w[f];
     }
 
     // helper to train directly from dataset rows and feature/label indices
-    trainFromRows(rows, featureIndices, labelIndex, lr = 0.01, epochs = 100) {
-      // featureIndices: array of indices
+    trainFromRows(rows, featureIndices, labelIndex) {
       const X = rows.map((r) => featureIndices.map((i) => +r[i]));
       const Y = rows.map((r) => +r[labelIndex]);
-      return this.train(X, Y, lr, epochs);
+      return this.train(X, Y);
     }
     predict(x) {
       return x.reduce((s, v, i) => s + v * (this.weights[i] || 0), this.bias);
     }
   }
 
+  // Gaussian elimination with partial pivoting; returns x for M·x = v.
+  function solveLinearSystem(M, v) {
+    const n = v.length;
+    const a = M.map((row, i) => [...row, v[i]]);
+    for (let col = 0; col < n; col++) {
+      let pivot = col;
+      for (let r = col + 1; r < n; r++) {
+        if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) pivot = r;
+      }
+      [a[col], a[pivot]] = [a[pivot], a[col]];
+      const p = a[col][col];
+      if (Math.abs(p) < 1e-12) continue;
+      for (let r = 0; r < n; r++) {
+        if (r === col) continue;
+        const factor = a[r][col] / p;
+        if (!factor) continue;
+        for (let c = col; c <= n; c++) a[r][c] -= factor * a[col][c];
+      }
+    }
+    return a.map((row, i) => (Math.abs(row[i]) < 1e-12 ? 0 : row[n] / row[i]));
+  }
+
   // ── Logistic Regression (one-vs-rest for multiclass) ─────────────────────
+  // Scales each column internally before learning (like real ML libraries
+  // do), so big numbers like ticket fares can't drown out small ones like
+  // 0/1 columns, even if the student skipped "scale numbers".
   class LogisticRegression {
     constructor() {
       this.classifiers = [];
       this.classes = [];
+      this.mean = [];
+      this.std = [];
+    }
+    _scale(x) {
+      return x.map((v, j) => (+v - (this.mean[j] || 0)) / (this.std[j] || 1));
     }
     _sigmoid(z) {
       return 1 / (1 + Math.exp(-Math.max(-500, Math.min(500, z))));
@@ -587,15 +1112,22 @@ NB.EXECUTOR = (() => {
       return { weights, bias };
     }
     train(X, Y) {
+      const f = X[0].length;
+      this.mean = Array.from({ length: f }, (_, j) => X.reduce((s, x) => s + +x[j], 0) / X.length);
+      this.std = Array.from({ length: f }, (_, j) =>
+        Math.sqrt(X.reduce((s, x) => s + (+x[j] - this.mean[j]) ** 2, 0) / X.length) || 1,
+      );
+      const Xs = X.map((x) => this._scale(x));
       this.classes = [...new Set(Y.map(String))].sort();
       this.classifiers = this.classes.map((cls) => {
         const yBin = Y.map((y) => (String(y) === cls ? 1 : 0));
-        return { cls, ...this._trainBinary(X, yBin) };
+        return { cls, ...this._trainBinary(Xs, yBin) };
       });
     }
     _score(x, clf) {
+      const xs = this._scale(x);
       return this._sigmoid(
-        x.reduce((s, v, i) => s + v * (clf.weights[i] || 0), clf.bias),
+        xs.reduce((s, v, i) => s + v * (clf.weights[i] || 0), clf.bias),
       );
     }
     predictProbs(x) {
@@ -623,44 +1155,56 @@ NB.EXECUTOR = (() => {
       this.centroids = [];
       this.labels = [];
     }
+    // Tries a few starting points (spread out, like real K-Means tools do)
+    // and keeps the tidiest grouping, so the groups don't change wildly
+    // from run to run.
     train(X) {
+      let best = null;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const result = this._run(X);
+        if (!best || result.spread < best.spread) best = result;
+      }
+      this.centroids = best.centroids;
+      this.labels = best.labels;
+    }
+    _distance2(a, b) {
+      return a.reduce((s, v, j) => s + (v - b[j]) ** 2, 0);
+    }
+    _run(X) {
       const k = Math.min(this.k, X.length);
-      const idx = [...Array(X.length).keys()]
-        .sort(() => Math.random() - 0.5)
-        .slice(0, k);
-      this.centroids = idx.map((i) => [...X[i]]);
-      this.labels = new Array(X.length).fill(0);
+      // First center at random, then each next one far from the ones so far
+      const centroids = [[...X[Math.floor(Math.random() * X.length)]]];
+      while (centroids.length < k) {
+        const d2 = X.map((x) => Math.min(...centroids.map((c) => this._distance2(x, c))));
+        const total = d2.reduce((a, b) => a + b, 0);
+        let pick = Math.random() * total;
+        let i = 0;
+        while (i < X.length - 1 && pick > d2[i]) pick -= d2[i++];
+        centroids.push([...X[i]]);
+      }
+      const labels = new Array(X.length).fill(0);
       for (let iter = 0; iter < 100; iter++) {
         let changed = false;
         X.forEach((x, i) => {
-          let best = 0,
-            bestD = Infinity;
-          this.centroids.forEach((c, ci) => {
-            const d = Math.sqrt(x.reduce((s, v, j) => s + (v - c[j]) ** 2, 0));
-            if (d < bestD) {
-              bestD = d;
-              best = ci;
-            }
+          let bestC = 0, bestD = Infinity;
+          centroids.forEach((c, ci) => {
+            const d = this._distance2(x, c);
+            if (d < bestD) { bestD = d; bestC = ci; }
           });
-          if (this.labels[i] !== best) {
-            this.labels[i] = best;
-            changed = true;
-          }
+          if (labels[i] !== bestC) { labels[i] = bestC; changed = true; }
         });
-        const sums = Array.from({ length: k }, () => ({
-          count: 0,
-          vec: new Array(X[0].length).fill(0),
-        }));
+        const sums = Array.from({ length: k }, () => ({ count: 0, vec: new Array(X[0].length).fill(0) }));
         X.forEach((x, i) => {
-          const c = this.labels[i];
-          sums[c].count++;
-          x.forEach((v, j) => (sums[c].vec[j] += v));
+          sums[labels[i]].count++;
+          x.forEach((v, j) => (sums[labels[i]].vec[j] += v));
         });
-        sums.forEach((s, ci) => {
-          if (s.count > 0) this.centroids[ci] = s.vec.map((v) => v / s.count);
+        sums.forEach((sm, ci) => {
+          if (sm.count > 0) centroids[ci] = sm.vec.map((v) => v / sm.count);
         });
         if (!changed) break;
       }
+      const spread = X.reduce((s, x, i) => s + this._distance2(x, centroids[labels[i]]), 0);
+      return { centroids, labels, spread };
     }
     predict(x) {
       let best = 0,
@@ -746,72 +1290,196 @@ NB.EXECUTOR = (() => {
       if (POSITIVE_WORDS.has(w)) score++;
       else if (NEGATIVE_WORDS.has(w)) score--;
     });
-    const normalized = words.length ? score / words.length : 0;
-    if (normalized > 0.05)
-      return { sentiment: "positive", score: Math.min(normalized + 0.3, 1) };
-    if (normalized < -0.05)
-      return {
-        sentiment: "negative",
-        score: Math.min(Math.abs(normalized) + 0.3, 1),
-      };
+    // More happy (or sad) words = more sure: one word 75%, two 90%, more 95%
+    const sure = (n) => Math.min(0.95, 0.6 + 0.15 * n);
+    if (score > 0) return { sentiment: "positive", score: sure(score) };
+    if (score < 0) return { sentiment: "negative", score: sure(-score) };
     return { sentiment: "neutral", score: 0.5 };
   }
 
+  // Counts the signs of spam. Two or more signs means spam; the more signs
+  // (or the fewer), the surer it is.
   function classifySpam(text) {
     const t = text.toLowerCase();
-    const spamIndicators = [
-      /free/,
-      /win/,
-      /winner/,
-      /click/,
-      /prize/,
-      /offer/,
+    const wordSigns = [
+      /\bfree\b/,
+      /\bwin\b/,
+      /\bwinner\b/,
+      /\bclick\b/,
+      /\bprize\b/,
+      /\boffer\b/,
       /limited time/,
       /act now/,
       /\$\d+/,
       /100%/,
       /guaranteed/,
       /!!!+/,
-      /[A-Z]{5,}/,
     ];
-    const hits = spamIndicators.filter((r) => r.test(text)).length;
+    const hits = wordSigns.filter((r) => r.test(t)).length + (/[A-Z]{5,}/.test(text) ? 1 : 0);
     const isSpam = hits >= 2;
-    return { isSpam, confidence: 0.5 + Math.min(hits * 0.1, 0.45), hits };
+    const confidence = isSpam ? Math.min(0.95, 0.55 + 0.1 * hits) : hits === 0 ? 0.9 : 0.65;
+    return { isSpam, confidence, hits };
+  }
+
+  function escText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
 
   // ── Data Helpers ──────────────────────────────────────────────────────────
   function splitData(dataset, ratio) {
     const ratioMap = {
+      "80% / 20%": 0.8,
+      "70% / 30%": 0.7,
+      "90% / 10%": 0.9,
+      "60% / 40%": 0.6,
       "80% train / 20% test": 0.8,
       "70% train / 30% test": 0.7,
       "90% train / 10% test": 0.9,
       "60% train / 40% test": 0.6,
     };
     const pct = ratioMap[ratio] || 0.8;
-    const shuffled = [...dataset.data].sort(() => Math.random() - 0.5);
-    const n = Math.floor(shuffled.length * pct);
-    return { train: shuffled.slice(0, n), test: shuffled.slice(n) };
+    const mixed = shuffled(dataset.data);
+    // Both parts always get at least one row
+    const n = Math.min(mixed.length - 1, Math.max(1, Math.floor(mixed.length * pct)));
+    return { train: mixed.slice(0, n), test: mixed.slice(n) };
   }
 
-  function normalizeDataset(dataset) {
-    const cols = dataset.headers.length - 1; // exclude label
-    const minVals = [],
-      maxVals = [];
-    for (let c = 0; c < cols; c++) {
-      const vals = dataset.data.map((r) => +r[c]).filter((v) => !isNaN(v));
-      minVals[c] = Math.min(...vals);
-      maxVals[c] = Math.max(...vals);
+  // A fair shuffle: every order is equally likely (sorting by a random
+  // number is not, and tends to leave rows near where they started)
+  function shuffled(rows) {
+    const out = [...rows];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
     }
-    const normalized = dataset.data.map((row) =>
+    return out;
+  }
+
+  // Scales every number column to 0–1 using the smallest and biggest value
+  // in the whole dataset, so practice and test rows get scaled the same way.
+  // The answer column stays as it is.
+  function makeScaler(dataset) {
+    const cols = dataset.headers.length - 1;
+    const min = new Array(cols).fill(Infinity);
+    const max = new Array(cols).fill(-Infinity);
+    dataset.data.forEach((r) => {
+      for (let c = 0; c < cols; c++) {
+        const v = +r[c];
+        if (isNaN(v)) continue;
+        if (v < min[c]) min[c] = v;
+        if (v > max[c]) max[c] = v;
+      }
+    });
+    return (row) =>
       row.map((v, c) => {
-        if (c >= cols) return v;
-        const range = maxVals[c] - minVals[c];
-        return range === 0
-          ? 0
-          : Math.round(((+v - minVals[c]) / range) * 10000) / 10000;
-      }),
-    );
-    return { ...dataset, data: normalized, normalized: true };
+        if (c >= cols || isNaN(+v) || !isFinite(min[c])) return v;
+        const range = max[c] - min[c];
+        return range === 0 ? 0 : Math.round(((+v - min[c]) / range) * 10000) / 10000;
+      });
+  }
+
+  // Kaggle files are messy: names and IDs in the columns, empty spots, and
+  // sometimes many thousands of rows. Models need numbers, so a custom file
+  // gets tidied once when it loads, and the console says what changed.
+  const MAX_CUSTOM_ROWS = 3000;
+  // Names of row-number columns: id, row_id, PassengerId, customerID, index
+  const ID_NAME = /^(id|Id|ID)$|[_\s-](id|Id|ID)$|[a-z](Id|ID)$|^(index|Index)$|^[Uu]nnamed/;
+
+  // Which column a Kaggle file most likely wants guessed: one named like an
+  // answer (survived, species, target...), or else the last one
+  const ANSWER_NAMES = ["target", "label", "class", "survived", "species", "outcome", "diagnosis", "quality", "price", "churn", "is_spam", "spam", "result", "y"];
+  NB.guessAnswerColumn = (headers) => {
+    const lower = headers.map((h) => String(h).trim().toLowerCase());
+    for (const name of ANSWER_NAMES) {
+      const i = lower.indexOf(name);
+      if (i >= 0) return i;
+    }
+    return headers.length - 1;
+  };
+  const EMPTY_MARKS = new Set(["", "?", "na", "n/a", "nan", "null", "none", "-"]);
+
+  function tidyCustomData(raw, answerHint) {
+    const notes = [];
+    const isEmpty = (v) => v === null || v === undefined || EMPTY_MARKS.has(String(v).trim().toLowerCase());
+    const isNumber = (v) => !isEmpty(v) && typeof v !== "boolean" && !isNaN(+v);
+    // The answer column goes last, where every model looks for it
+    const width = (raw.headers || []).length;
+    let pick = (raw.headers || []).indexOf(raw.answerColumn);
+    if (pick < 0) pick = NB.guessAnswerColumn(raw.headers || []);
+    const order = [...Array(width).keys()].filter((c) => c !== pick).concat(pick);
+    const ds = {
+      ...raw,
+      headers: order.map((c) => raw.headers[c]),
+      data: (raw.data || []).filter((r) => Array.isArray(r) && r.length === width).map((r) => order.map((c) => r[c])),
+    };
+    let rows = ds.data;
+    const answer = ds.headers.length - 1;
+    if (answer < 1 || !rows.length) return { ...ds, data: rows, notes };
+
+    // Clue columns: numbers stay, a few kinds of words become 0, 1, 2...,
+    // and columns of names or long text are left out
+    const keep = [];
+    const codes = {};
+    const dropped = [];
+    const ids = [];
+    const sparse = [];
+    for (let c = 0; c < answer; c++) {
+      const vals = rows.map((r) => r[c]).filter((v) => !isEmpty(v));
+      // A row number like PassengerId says nothing about the answer
+      if (ID_NAME.test(String(ds.headers[c]).trim()) && new Set(vals.map(String)).size === rows.length) {
+        ids.push(ds.headers[c]);
+        continue;
+      }
+      // Mostly empty columns would cost most of the rows, so they go instead
+      if (vals.length < rows.length / 2) {
+        sparse.push(ds.headers[c]);
+        continue;
+      }
+      if (vals.length && vals.every(isNumber)) {
+        keep.push(c);
+        continue;
+      }
+      const kinds = [...new Set(vals.map((v) => String(v).trim()))].sort();
+      if (kinds.length >= 2 && kinds.length <= 10) {
+        keep.push(c);
+        codes[c] = Object.fromEntries(kinds.map((k, i) => [k, i]));
+        const list = kinds.length <= 4 ? `: ${kinds.map((k, i) => `${k} = ${i}`).join(", ")}` : ` (0 to ${kinds.length - 1})`;
+        notes.push(`ℹ️ Models need numbers, so the words in "${ds.headers[c]}" became numbers${list}.`);
+        continue;
+      }
+      dropped.push(ds.headers[c]);
+    }
+    if (ids.length) {
+      notes.push(`ℹ️ Left out ${ids.join(", ")}, since ${ids.length === 1 ? "it's just a row number" : "they're just row numbers"}.`);
+    }
+    if (sparse.length) {
+      notes.push(`ℹ️ Left out ${sparse.join(", ")}, since ${sparse.length === 1 ? "it's" : "they're"} mostly empty.`);
+    }
+    if (dropped.length) {
+      notes.push(`ℹ️ Left out ${dropped.length === 1 ? "a column" : "columns"} with too many different words to use as clues: ${dropped.join(", ")}.`);
+    }
+
+    const before = rows.length;
+    rows = rows
+      .filter((r) => !isEmpty(r[answer]) && keep.every((c) => !isEmpty(r[c])))
+      .map((r) => [
+        ...keep.map((c) => (codes[c] ? codes[c][String(r[c]).trim()] : +r[c])),
+        isNumber(r[answer]) ? +r[answer] : String(r[answer]).trim(),
+      ]);
+    if (rows.length < before) {
+      notes.push(`ℹ️ Left out ${before - rows.length} rows with empty spots.`);
+    }
+    if (rows.length > MAX_CUSTOM_ROWS) {
+      // Every few rows from the whole file, in case it's sorted by answer
+      const step = rows.length / MAX_CUSTOM_ROWS;
+      notes.push(`ℹ️ This file has ${rows.length.toLocaleString()} rows, so I kept ${MAX_CUSTOM_ROWS.toLocaleString()} of them from all through the file to keep things fast.`);
+      rows = Array.from({ length: MAX_CUSTOM_ROWS }, (_, i) => rows[Math.floor(i * step)]);
+    }
+    notes.push(`ℹ️ The models will learn to guess "${ds.headers[answer]}". ${answerHint || "To pick a different answer column, click the file name on the load block."}`);
+    // Word columns keep their word-to-number list, by column name, so
+    // "predict" can turn a typed word back into its number
+    const wordCodes = Object.fromEntries(Object.entries(codes).map(([c, map]) => [ds.headers[c], map]));
+    return { ...ds, headers: [...keep.map((c) => ds.headers[c]), ds.headers[answer]], data: rows, notes, codes: wordCodes };
   }
 
   function getXY(rows, labelIsLast = true) {
@@ -820,23 +1488,26 @@ NB.EXECUTOR = (() => {
     return { X, Y };
   }
 
-  function computeAccuracy(model, testData) {
+  // `predictor` comes from asPredictor(), so this works for every model type.
+  function computeAccuracy(predictor, testData) {
     const { X, Y } = getXY(testData);
+    if (!X.length) return 0;
+    const preds = predictor.predictMany(X);
     let correct = 0;
-    X.forEach((x, i) => {
-      if (String(model.predict(x)) === String(Y[i])) correct++;
+    preds.forEach((p, i) => {
+      if (String(p) === String(Y[i])) correct++;
     });
     return correct / X.length;
   }
 
-  function computeConfusionMatrix(model, testData) {
+  function computeConfusionMatrix(predictor, testData) {
     const { X, Y } = getXY(testData);
-    const labels = [...new Set(Y)].sort();
+    const labels = [...new Set(Y.map(String))].sort();
     const idx = Object.fromEntries(labels.map((l, i) => [l, i]));
     const matrix = labels.map(() => labels.map(() => 0));
-    X.forEach((x, i) => {
+    predictor.predictMany(X).forEach((p, i) => {
       const actual = String(Y[i]);
-      const pred = String(model.predict(x));
+      const pred = String(p);
       if (idx[actual] !== undefined && idx[pred] !== undefined)
         matrix[idx[actual]][idx[pred]]++;
     });
@@ -940,75 +1611,109 @@ NB.EXECUTOR = (() => {
       this.name = name;
       this.model = null;
       this.specs = [];
-      this.layers = [];
-      this.compiled = false;
-      this.compileOpts = null;
+      this.imageShape = null; // [height, width] when the network looks at pictures
       this.history = { loss: [], acc: [] };
     }
-    addDenseLayer(neurons, activation) {
-      this.specs.push({ type: "dense", units: Math.max(1, neurons | 0), activation });
-      this.layers.push({
-        name: `dense_${this.layers.length + 1}`,
-        type: "Dense",
-        params: neurons,
-        outputShape: `(None, ${neurons})`,
-      });
+    addDenseLayer(units, activation) {
+      this.specs.push({ type: "dense", units: Math.max(1, units | 0), activation });
     }
     addDropout(rate) {
       this.specs.push({ type: "dropout", rate: Math.min(0.9, Math.max(0, rate || 0)) });
-      this.layers.push({
-        name: `dropout_${this.layers.length + 1}`,
-        type: "Dropout",
-        params: 0,
-        outputShape: "same",
-      });
     }
-    compile(loss, optimizer, lr) {
-      this.compileOpts = { loss, optimizer, lr };
-      this.compiled = true;
+    addActivation(activation) {
+      this.specs.push({ type: "activation", activation });
     }
-    // Builds the real model. Adds a softmax output layer with one unit per
-    // class unless the student's last layer already is one.
-    build(inputDim, numClasses) {
+    addConv(filters) {
+      this.specs.push({ type: "conv", filters: Math.max(1, Math.min(32, filters | 0)) });
+    }
+    addPool() {
+      this.specs.push({ type: "pool" });
+    }
+    usesPictures() {
+      return this.specs.some((sp) => sp.type === "conv" || sp.type === "pool");
+    }
+    // Kid-readable recipe, e.g. "conv (8) → pool → answer (3)"
+    describe(numAnswers) {
+      const parts = this.specs.filter((sp) => !sp.skipped).map((sp) =>
+        sp.type === "dense" ? `linear (${sp.units})`
+          : sp.type === "activation" ? (sp.activation === "relu" ? "ReLU" : sp.activation)
+          : sp.type === "dropout" ? `dropout (${Math.round(sp.rate * 100)}%)`
+          : sp.type === "conv" ? `conv (${sp.filters} pattern finder${sp.filters === 1 ? "" : "s"})`
+          : sp.type === "pool" ? "pool"
+          : sp.type,
+      );
+      if (numAnswers) parts.push(`answer (${numAnswers})`);
+      return parts.join(" → ");
+    }
+    // Builds the real model from the layer blocks, then adds the answer layer:
+    // one neuron per possible answer, turned into chances with softmax.
+    // Picture networks start as a height×width grid; conv and pool layers work
+    // on that grid, and it gets flattened into one long row before any linear
+    // layer. Returns notes about layers that had to be skipped.
+    build(inputDim, numClasses, imageShape) {
       if (this.model) this.model.dispose();
       this.model = tf.sequential();
+      const notes = [];
+      this.specs.forEach((sp) => (sp.skipped = false));
+      const skip = (sp, note) => {
+        sp.skipped = true;
+        notes.push(note);
+      };
+      const pictures = this.usesPictures() && imageShape;
+      this.imageShape = pictures ? imageShape : null;
+      let grid = pictures ? [...imageShape] : null; // current picture size, or null once flat
       let first = true;
       const add = (layer) => {
         this.model.add(layer);
         first = false;
       };
-      const inputOpt = () => (first ? { inputShape: [inputDim] } : {});
+      const inputOpt = () =>
+        first ? { inputShape: pictures ? [imageShape[0], imageShape[1], 1] : [inputDim] } : {};
+      const flatten = () => {
+        if (grid) {
+          add(tf.layers.flatten(inputOpt()));
+          grid = null;
+        }
+      };
       this.specs.forEach((sp) => {
-        if (sp.type === "dense") {
+        if (sp.type === "conv") {
+          if (!grid) return skip(sp, "conv layers only work on pictures, before any linear layer");
+          add(tf.layers.conv2d({ filters: sp.filters, kernelSize: 3, padding: "same", activation: "relu", ...inputOpt() }));
+        } else if (sp.type === "pool") {
+          if (!grid) return skip(sp, "pool layers only work on pictures, before any linear layer");
+          if (grid[0] < 2 || grid[1] < 2) return skip(sp, "the picture is already too small to shrink again");
+          add(tf.layers.maxPooling2d({ poolSize: 2, ...inputOpt() }));
+          grid = [Math.floor(grid[0] / 2), Math.floor(grid[1] / 2)];
+        } else if (sp.type === "dense") {
+          flatten();
           add(tf.layers.dense({ units: sp.units, activation: sp.activation, ...inputOpt() }));
         } else if (sp.type === "dropout") {
           add(tf.layers.dropout({ rate: sp.rate, ...inputOpt() }));
+        } else if (sp.type === "activation") {
+          add(tf.layers.activation({ activation: sp.activation, ...inputOpt() }));
         }
       });
-      const last = [...this.specs].reverse().find((sp) => sp.type === "dense");
-      const hasOutput = last && last.units === numClasses && last.activation === "softmax"
-        && this.specs[this.specs.length - 1] === last;
-      if (!hasOutput) {
-        add(tf.layers.dense({ units: numClasses, activation: "softmax", ...inputOpt() }));
-      }
-      const opts = {
-        adam: tf.train.adam,
-        sgd: tf.train.sgd,
-        rmsprop: tf.train.rmsprop,
-        adagrad: tf.train.adagrad,
-      };
-      const { optimizer, lr } = this.compileOpts || {};
-      const optFn = opts[optimizer] || tf.train.adam;
-      // Classification with one-hot labels, so this loss is the one that fits
+      flatten();
+      add(tf.layers.dense({ units: numClasses, activation: "softmax", ...inputOpt() }));
+      // Learn a bit faster than TF's default so small datasets get a good
+      // score in a few dozen rounds
       this.model.compile({
         loss: "categoricalCrossentropy",
-        optimizer: optFn(+lr > 0 ? +lr : 0.001),
+        optimizer: tf.train.adam(0.01),
         metrics: ["accuracy"],
       });
-      return !hasOutput;
+      return notes;
     }
-    async train(X, Y_onehot, epochs, batchSize, onEpoch) {
-      const xs = tf.tensor2d(X);
+    // Rows of numbers in, the shape the model expects out
+    toInput(X) {
+      const flat = tf.tensor2d(X);
+      if (!this.imageShape) return flat;
+      const shaped = flat.reshape([X.length, this.imageShape[0], this.imageShape[1], 1]);
+      flat.dispose();
+      return shaped;
+    }
+    async train(X, Y_onehot, epochs, batchSize, onEpoch, shouldStop) {
+      const xs = this.toInput(X);
       const ys = tf.tensor2d(Y_onehot);
       this.history = { loss: [], acc: [] };
       await this.model.fit(xs, ys, {
@@ -1024,6 +1729,8 @@ NB.EXECUTOR = (() => {
             this.history.loss.push(+(logs.loss || 0).toFixed(4));
             this.history.acc.push(+(logs.acc || logs.accuracy || 0).toFixed(4));
             if (onEpoch) onEpoch(epoch + 1, epochs, logs);
+            // The Stop button ends training after the round it's on
+            if (shouldStop?.()) this.model.stopTraining = true;
             await new Promise((r) => setTimeout(r, 0));
           },
         },
@@ -1031,12 +1738,13 @@ NB.EXECUTOR = (() => {
       xs.dispose();
       ys.dispose();
     }
+    // Chance of each answer for many rows at once (one array per row)
+    predictMany(X) {
+      if (!this.model) throw new Error("Train the network before using it");
+      return tf.tidy(() => this.model.predict(this.toInput(X)).arraySync());
+    }
     predict(x) {
-      if (!this.model) throw new Error("Train the network before predicting");
-      const result = this.model.predict(tf.tensor2d([x]));
-      const probs = Array.from(result.dataSync());
-      result.dispose();
-      return probs;
+      return this.predictMany([x])[0];
     }
   }
 
@@ -1173,9 +1881,16 @@ NB.EXECUTOR = (() => {
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  // Finds the model a block names. Kids often make "myTree" and leave the
-  // next block saying "myKNN", so if that name doesn't exist we fall back to
-  // the most recently created model of the right kind and say so.
+  // Finds the model a block names. If that name doesn't exist we fall back
+  // to the most recently created model of the right kind and say so.
+  // The pickers' defaults ("my model", and "model 1"/"model 2" in compare)
+  // mean "the model I made", as do the names older versions of the blocks
+  // started with, so falling back from these happens quietly.
+  const DEFAULT_MODEL_NAMES = new Set([
+    "my model", "model 1", "model 2",
+    "myKNN", "myTree", "myReg", "myLogReg", "myKMeans", "myNN",
+  ]);
+
   function findModel(ctx, name, wantType) {
     const fits = (m) => m && (!wantType || m.type === wantType);
     if (fits(ctx.models[name])) return ctx.models[name];
@@ -1183,11 +1898,161 @@ NB.EXECUTOR = (() => {
     for (let i = order.length - 1; i >= 0; i--) {
       const m = ctx.models[order[i]];
       if (fits(m)) {
-        V.log(`ℹ️ There's no model called "${name}", so I used "${order[i]}", the one you made last.`, "info");
+        if (!DEFAULT_MODEL_NAMES.has(name)) {
+          V.log(`ℹ️ There's no model called "${name}", so I used "${order[i]}", the one you made last.`, "info");
+        }
         return m;
       }
     }
     return null;
+  }
+
+  function nameOf(ctx, mdl, fallback) {
+    return (mdl && Object.keys(ctx.models).find((k) => ctx.models[k] === mdl)) || fallback;
+  }
+
+  // What a model gives back: "answer" (a kind, like setosa), "number" (like a
+  // price) or "groups" (K-Means). Train & Test blocks behave a bit differently.
+  function modelKind(mdl) {
+    if (mdl.type === "reg") return "number";
+    if (mdl.type === "kmeans") return "groups";
+    return "answer";
+  }
+
+  function isTrained(mdl) {
+    switch (mdl.type) {
+      case "nn": return !!(mdl.net?.model && mdl.labels);
+      case "knn": return mdl.clf.trainX.length > 0;
+      case "tree": return !!mdl.clf.tree;
+      case "reg": return !!mdl.clf.weights;
+      case "logreg": return mdl.clf.classifiers.length > 0;
+      case "kmeans": return mdl.clf.labels.length > 0;
+      default: return false;
+    }
+  }
+
+  // Charts need a column that exists and holds numbers. Column numbers start
+  // at 0, so when one doesn't work, list the ones that do.
+  function chartColumn(ctx, rows, raw, allowed) {
+    const headers = ctx.dataset?.headers || [];
+    const given = String(raw ?? "").trim();
+    const c = given === "" ? NaN : Number(given);
+    const isNumberColumn = (i) => rows.every((r) => r[i] !== "" && r[i] != null && !isNaN(+r[i]));
+    const choices = allowed.filter(isNumberColumn);
+    if (choices.includes(c)) return c;
+    const list = choices.length <= 8
+      ? choices.map((i) => `${i} (${headers[i]})`).join(", ")
+      : `0 to ${choices[choices.length - 1]}`;
+    const why = Number.isInteger(c) && c >= 0 && c < headers.length
+      ? `Column ${c} (${headers[c]}) ${isNumberColumn(c) ? "isn't one this model looks at" : "has words in it, so it can't go on a chart"}.`
+      : given === "" ? "A column box is empty." : `There's no column ${given}. Column numbers start at 0.`;
+    V.log(`⚠️ ${why} You can use: ${list}.`, "warn");
+    return null;
+  }
+
+  // A model only knows the data it practiced on. Testing it on a different
+  // dataset gives nonsense, so say so instead.
+  function sameData(ctx, mdl, name) {
+    const was = mdl.trainedOn;
+    const now = ctx.dataset;
+    if (!was || !now || (was.name === now.name && was.columns === now.headers.join("|"))) return true;
+    V.log(
+      was.name === now.name
+        ? `⚠️ "${name}" learned before the columns changed. Train it again so it uses the new columns.`
+        : `⚠️ "${name}" learned from ${was.name}, but now ${now.name} is loaded. Train it again on this data first.`,
+      "warn",
+    );
+    return false;
+  }
+
+  // What a model learned from, so testing it on different data can be caught
+  function trainedOnNow(ctx) {
+    return { name: ctx.dataset?.name, columns: (ctx.dataset?.headers || []).join("|") };
+  }
+
+  function argmax(arr) {
+    let best = 0;
+    arr.forEach((v, i) => { if (v > arr[best]) best = i; });
+    return best;
+  }
+
+  // One interface for every model: predict one row, many rows, or the chance
+  // of each answer. Neural networks answer through TensorFlow; the rest
+  // through their own classes.
+  function asPredictor(mdl) {
+    if (mdl.type === "nn") {
+      const toProbs = (p) => Object.fromEntries(mdl.labels.map((l, i) => [l, p[i] || 0]));
+      return {
+        predictMany: (X) => mdl.net.predictMany(X).map((p) => mdl.labels[argmax(p)]),
+        predict: (x) => mdl.labels[argmax(mdl.net.predict(x))],
+        predictProbs: (x) => toProbs(mdl.net.predict(x)),
+      };
+    }
+    if (mdl.type === "reg") {
+      const pick = (x) => (mdl.featureIndices || x.map((_, i) => i)).map((i) => +x[i]);
+      return {
+        predictMany: (X) => X.map((x) => mdl.clf.predict(pick(x))),
+        predict: (x) => mdl.clf.predict(x),
+        predictProbs: null,
+      };
+    }
+    return {
+      predictMany: (X) => X.map((x) => mdl.clf.predict(x)),
+      predict: (x) => mdl.clf.predict(x),
+      predictProbs: mdl.clf.predictProbs ? (x) => mdl.clf.predictProbs(x) : null,
+    };
+  }
+
+  // True when the last column holds numbers with lots of different values,
+  // like prices. Those need linear regression, not a model that picks a kind.
+  function looksLikeNumberAnswers(rows) {
+    const ys = rows.map((r) => r[r.length - 1]);
+    return ys.every((y) => y !== "" && !isNaN(+y)) && new Set(ys.map(String)).size > 20;
+  }
+
+  // Trains a neural network on the practice data, round by round.
+  async function trainNetwork(ctx, mdl, name, rows) {
+    if (looksLikeNumberAnswers(rows)) {
+      V.log("⚠️ Neural networks here sort things into kinds, but this data's answer is a number (like a price). Try linear regression instead.", "warn");
+      return false;
+    }
+    const { X, Y } = getXY(rows);
+    if (X.some((x) => x.some((v) => isNaN(v)))) {
+      V.log("⚠️ Some clue columns have words in them. Neural networks need numbers, so try a dataset with number columns.", "warn");
+      return false;
+    }
+    const labels = [...new Set(Y.map(String))].sort();
+    const labelIdx = Object.fromEntries(labels.map((l, i) => [l, i]));
+    const Y_onehot = Y.map((y) => labels.map((_, i) => (i === labelIdx[String(y)] ? 1 : 0)));
+    const rounds = Math.max(1, Math.min(500, +mdl.rounds || 30));
+    const batch = Math.min(32, X.length);
+
+    V.log(`🏋️ Training "${name}" for ${rounds} rounds on ${X.length} practice examples...`, "info");
+    const imageShape = ctx.dataset?.image ? [ctx.dataset.image.height, ctx.dataset.image.width] : null;
+    if (mdl.net.usesPictures() && !imageShape) {
+      V.log('⚠️ Conv and pool layers look at pictures. Load "Shapes (pictures)" to use them, or take them out of the network.', "warn");
+      return false;
+    }
+    const notes = mdl.net.build(X[0].length, labels.length, imageShape);
+    [...new Set(notes)].forEach((note) => V.log(`ℹ️ Skipped a layer: ${note}.`, "info"));
+    if (!mdl.net.specs.length) {
+      V.log("ℹ️ This network has no layers inside it yet, so it's just the answer layer. Try adding a linear layer and a ReLU.", "info");
+    }
+    V.log(`🧠 Network: ${mdl.net.describe(labels.length)}. The last layer picks between the ${labels.length} answers.`, "info");
+    await mdl.net.train(X, Y_onehot, rounds, batch, (ep, total, logs) => {
+      if (ep % Math.max(1, Math.floor(total / 5)) === 0 || ep === total) {
+        V.log(`Round ${ep}/${total}: mistakes ${(logs.loss || 0).toFixed(3)}`, "info");
+      }
+    }, () => ctx.stopped);
+    if (ctx.stopped) return false;
+    mdl.labels = labels;
+    mdl.inputDim = X[0].length;
+    mdl.trainedOn = trainedOnNow(ctx);
+    const practice = mdl.net.history.acc.slice(-1)[0] || 0;
+    V.log(`✅ Training done! Practice score: ${Math.round(practice * 100)}%`, "success");
+    G.trackStat("nn_trained");
+    G.awardXP(30, "Neural network trained");
+    return true;
   }
 
   function rememberModel(ctx, name) {
@@ -1195,12 +2060,119 @@ NB.EXECUTOR = (() => {
     ctx.modelOrder.push(name);
   }
 
+  // Number boxes keep to the range their block allows. A box left empty or
+  // holding something outside that range gets fixed, with a note saying so.
+  function readNumbers(block) {
+    const values = {};
+    (NB.getBlockDef(block.defId)?.label || []).forEach((item) => {
+      if (item?.type !== "number") return;
+      if (block.inputs?.[item.name] === undefined) {
+        values[item.name] = item.default ?? item.min ?? 0;
+        return;
+      }
+      const given = String(block.inputs[item.name] ?? "").trim();
+      const v = given === "" ? NaN : Number(given);
+      const lo = item.min ?? -Infinity;
+      const hi = item.max ?? Infinity;
+      const wholeOnly = !(item.step && item.step % 1);
+      let fixed = isNaN(v) ? (item.default ?? lo) : Math.min(hi, Math.max(lo, v));
+      if (wholeOnly) fixed = Math.round(fixed);
+      values[item.name] = fixed;
+      if (fixed === v) return;
+      if (given === "") V.log(`ℹ️ A number box was empty, so I used ${fixed}.`, "info");
+      else if (!isNaN(v) && v >= lo && v <= hi) V.log(`ℹ️ ${given} isn't a whole number, so I used ${fixed}.`, "info");
+      else V.log(`ℹ️ ${given} doesn't fit in that box (it takes ${lo} to ${hi}), so I used ${fixed}.`, "info");
+    });
+    return values;
+  }
+
+  // A model's name from its create block, never blank
+  function cleanName(value, fallback) {
+    return String(value ?? "").trim() || fallback;
+  }
+
+  // Robots work like models: the picker's default, or a name that doesn't
+  // exist, means the newest robot.
+  const DEFAULT_ROBOT_NAMES = new Set(["my robot", "myRobot", "myAgent"]);
+
+  function findRobot(ctx, name) {
+    if (name && ctx.agents[name]) return { robot: ctx.agents[name], name };
+    const order = ctx.robotOrder || [];
+    const newest = order[order.length - 1];
+    if (!newest) return null;
+    if (name && !DEFAULT_ROBOT_NAMES.has(name)) {
+      V.log(`ℹ️ There's no robot called "${name}", so I used "${newest}".`, "info");
+    }
+    return { robot: ctx.agents[newest], name: newest };
+  }
+
+  // The Words blocks. Each one gets text that isn't empty.
+  async function runWordBlock(id, inp) {
+    const text = String(inp.text);
+    if (id === "analyze_sentiment") {
+      await sleep(300);
+      const result = analyzeSentiment(text);
+      V.showSentimentResult(text, result.sentiment, result.score);
+      V.log(
+        result.sentiment === "neutral"
+          ? "😐 It doesn't sound happy or sad. It found no happy or sad words."
+          : `${result.sentiment === "positive" ? "😊 It sounds happy" : "😢 It sounds sad"} (${Math.round(result.score * 100)}% sure)`,
+        "info",
+      );
+      G.trackStat("sentiments_analyzed");
+    } else if (id === "tokenize_text") {
+      const tokens = text.trim().split(/\s+/).filter(Boolean);
+      V.showTokens(tokens);
+      V.log(
+        `✂️ Split into ${tokens.length === 1 ? "1 word" : `${tokens.length} words`}: ${tokens.slice(0, 5).join(" · ")}${tokens.length > 5 ? " ..." : ""}`,
+        "info",
+      );
+    } else if (id === "classify_spam") {
+      await sleep(200);
+      const result = classifySpam(text);
+      const label = result.isSpam ? "🚨 Looks like spam" : "✅ Looks normal";
+      const color = result.isSpam ? "#EF4444" : "#10B981";
+      const sure = Math.round(result.confidence * 100);
+      V.showVisualization(
+        `<div class="spam-card"><div class="spam-result" style="color:${color};font-size:2rem;font-weight:900">${label}</div><div class="spam-confidence">${sure}% sure</div><div class="spam-text">"${escText(text.slice(0, 80))}"</div></div>`,
+      );
+      V.log(`📧 ${result.isSpam ? "Looks like spam" : "Looks like a normal message"} (${sure}% sure)`, "info");
+    } else if (id === "word_frequency") {
+      // Letters from any language count; punctuation doesn't
+      const words = text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s']/gu, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+      const freq = {};
+      words.forEach((w) => (freq[w] = (freq[w] || 0) + 1));
+      if (!words.length) {
+        V.log("⚠️ There are no words in that text to count, only symbols.", "warn");
+        return;
+      }
+      V.showWordFrequency(freq);
+      const kinds = Object.keys(freq).length;
+      V.log(`📊 Counted ${words.length} words, ${kinds === 1 ? "all the same word" : `${kinds} different ones`}`, "info");
+    } else if (id === "encode_text") {
+      // One number per character, emoji included
+      const chars = [...text];
+      const codes = chars.map((c) => c.codePointAt(0));
+      V.showVisualization(
+        `<div class="encode-display"><div class="enc-title">🔢 "${escText(text)}" as numbers</div><div class="enc-pairs">${chars.map((c, i) => `<div class="enc-pair"><span class="enc-char">'${escText(c)}'</span><span class="enc-arrow">→</span><span class="enc-code">${codes[i]}</span></div>`).join("")}</div></div>`,
+      );
+      V.log(`🔢 "${text}" as numbers: [${codes.join(", ")}]`, "info");
+    }
+  }
+
   async function executeBlock(block, ctx, speed) {
     if (block.defId !== "when_run") ctx.blocksRun = (ctx.blocksRun || 0) + 1;
     if (ctx.stopped) return;
     const id = block.defId;
-    const inp = block.inputs;
+    // A copy, so tidying a value here never changes the block itself
+    let inp = { ...block.inputs };
     const delay = Math.max(50, 600 - speed * 100);
+    const problemsBefore = V.problems();
+    Object.assign(inp, readNumbers(block));
 
     // Highlight current block
     document
@@ -1230,12 +2202,34 @@ NB.EXECUTOR = (() => {
             );
             break;
           }
-          // ensure headers/data fields
-          ds = {
+          ds = tidyCustomData({
             name: ds.name || "Custom CSV",
             headers: ds.headers || [],
             data: ds.data || [],
-          };
+            answerColumn: ds.answerColumn,
+          });
+        } else if (datasetName === "My drawings") {
+          ds = drawingsDataset(block.inputs?.drawings);
+          if (ds.kinds.length < 2) {
+            V.log('⚠️ Draw at least 2 kinds of pictures first. Click "✏️ Draw" on the load block.', "warn");
+            break;
+          }
+          const few = ds.kinds.filter((k) => k.pics.length < 5).map((k) => k.name);
+          if (few.length) {
+            ds.notes = [`ℹ️ ${few.join(" and ")} ${few.length === 1 ? "has" : "have"} fewer than 5 drawings. More drawings help your model learn.`];
+          }
+        } else if (datasetName === "My table") {
+          const table = block.inputs?.table;
+          const headers = (table?.headers || []).map((h, i) => String(h ?? "").trim() || `column ${i + 1}`);
+          const rows = (table?.rows || []).filter((r) => Array.isArray(r) && r.some((v) => String(v ?? "").trim() !== ""));
+          if (headers.length < 2 || rows.length < 2) {
+            V.log('⚠️ Your table needs at least 2 columns and 2 rows. Click "✏️ Edit table" on the load block.', "warn");
+            break;
+          }
+          ds = tidyCustomData(
+            { name: "My table", headers, data: rows.map((r) => headers.map((_, i) => r[i] ?? "")), answerColumn: headers[headers.length - 1] },
+            'It\'s the last column of your table. To guess a different one, use "make … the answer".',
+          );
         } else {
           ds = DATASETS[datasetName];
         }
@@ -1243,16 +2237,30 @@ NB.EXECUTOR = (() => {
           V.log(`❌ Dataset "${datasetName}" not found`, "error");
           break;
         }
-        ctx.dataset = JSON.parse(JSON.stringify(ds));
+        const notes = ds.notes || [];
+        ctx.dataset = JSON.parse(JSON.stringify({ ...ds, notes: undefined }));
         ctx.trainData = null;
         ctx.testData = null;
         const displayName =
           datasetName === "Custom CSV" ? ds.name || "Custom CSV" : datasetName;
+        if (datasetName === "My drawings") {
+          V.log(`✅ Loaded your drawings: ${ds.data.length} pictures of ${ds.kinds.map((k) => k.name).join(", ")}`, "success");
+          (ds.notes || []).forEach((note) => V.log(note, "info"));
+          G.trackDataset(displayName);
+          break;
+        }
         V.log(
-          `✅ Loaded "${displayName}" — ${ds.data.length} rows, ${ds.headers.length} cols`,
+          ds.image
+            ? `✅ Loaded "${displayName}": ${ds.data.length} pictures, ${ds.image.width}×${ds.image.height} pixels each`
+            : `✅ Loaded "${displayName}": ${ds.data.length} rows, ${ds.headers.length} columns`,
           "success",
         );
-        G.trackStat("datasets_loaded");
+        notes.forEach((note) => V.log(note, "info"));
+        if (!ds.data.length || ds.headers.length < 2) {
+          V.log(`⚠️ This file has no ${ds.data.length ? "clue columns" : "rows"} the models can use. Try a different file, or a different answer column.`, "warn");
+          break;
+        }
+        G.trackDataset(displayName);
         break;
       }
       case "show_dataset":
@@ -1260,11 +2268,16 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Load a dataset first!", "warn");
           break;
         }
-        V.showDatasetPreview(ctx.dataset);
+        if (ctx.dataset.image) V.showPictureGrid(ctx.dataset);
+        else V.showDatasetPreview(ctx.dataset);
         break;
       case "show_correlation_heatmap": {
         if (!ctx.dataset) {
           V.log("⚠️ Load a dataset first!", "warn");
+          break;
+        }
+        if (ctx.dataset.image) {
+          V.log('⚠️ This dataset is pictures, so a chart of 256 pixel columns wouldn\'t tell you much. Use "show the data" to look at the pictures instead.', "warn");
           break;
         }
         const { headers, matrix } = computeCorrelationMatrix(ctx.dataset);
@@ -1287,11 +2300,15 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Load a dataset first!", "warn");
           break;
         }
+        if (ctx.dataset.data.length < 4) {
+          V.log(`⚠️ There are only ${ctx.dataset.data.length} rows, too few to split into practice and test. Use more data.`, "warn");
+          break;
+        }
         const splits = splitData(ctx.dataset, inp.ratio);
         ctx.trainData = splits.train;
         ctx.testData = splits.test;
         V.log(
-          `✂️ Split: ${splits.train.length} training rows, ${splits.test.length} test rows`,
+          `✂️ Split: ${splits.train.length} for practice, ${splits.test.length} for the test`,
           "info",
         );
         break;
@@ -1301,16 +2318,12 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Load a dataset first!", "warn");
           break;
         }
-        ctx.dataset = normalizeDataset(ctx.dataset);
-        if (ctx.trainData)
-          ctx.trainData = ctx.trainData.map(
-            (r) => normalizeDataset({ ...ctx.dataset, data: [r] }).data[0],
-          );
-        if (ctx.testData)
-          ctx.testData = ctx.testData.map(
-            (r) => normalizeDataset({ ...ctx.dataset, data: [r] }).data[0],
-          );
-        V.log("📏 Data normalized to [0, 1] range", "success");
+        // One scale from all the rows, used on the practice and test rows too
+        const scale = makeScaler(ctx.dataset);
+        ctx.dataset = { ...ctx.dataset, data: ctx.dataset.data.map(scale), normalized: true };
+        if (ctx.trainData) ctx.trainData = ctx.trainData.map(scale);
+        if (ctx.testData) ctx.testData = ctx.testData.map(scale);
+        V.log("📏 Scaled every number column to 0–1", "success");
         break;
       }
       case "shuffle_dataset": {
@@ -1318,10 +2331,10 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Load a dataset first!", "warn");
           break;
         }
-        ctx.dataset.data = [...ctx.dataset.data].sort(
-          () => Math.random() - 0.5,
-        );
-        V.log("🔀 Dataset shuffled!", "success");
+        ctx.dataset.data = shuffled(ctx.dataset.data);
+        if (ctx.trainData) ctx.trainData = shuffled(ctx.trainData);
+        if (ctx.testData) ctx.testData = shuffled(ctx.testData);
+        V.log("🔀 Shuffled the rows!", "success");
         break;
       }
       case "filter_dataset": {
@@ -1329,9 +2342,11 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Load a dataset first!", "warn");
           break;
         }
-        const colIdx = ctx.dataset.headers.indexOf(inp.col);
+        const colName = String(inp.col ?? "").trim();
+        let colIdx = ctx.dataset.headers.indexOf(colName);
+        if (colIdx < 0) colIdx = ctx.dataset.headers.findIndex((h) => String(h).toLowerCase() === colName.toLowerCase());
         if (colIdx < 0) {
-          V.log(`⚠️ Column "${inp.col}" not found`, "warn");
+          V.log(`⚠️ There's no column called "${colName}". This data's columns are: ${ctx.dataset.headers.join(", ")}`, "warn");
           break;
         }
         const opFn = {
@@ -1341,58 +2356,64 @@ NB.EXECUTOR = (() => {
           "<": (a, b) => +a < +b,
         };
         const fn = opFn[inp.op] || opFn["="];
+        const value = String(inp.val ?? "").trim();
+        const keepRow = (r) => fn(r[colIdx], value);
         const before = ctx.dataset.data.length;
-        ctx.dataset.data = ctx.dataset.data.filter((r) =>
-          fn(r[colIdx], inp.val),
-        );
-        V.log(
-          `🔍 Filtered: ${before} → ${ctx.dataset.data.length} rows`,
-          "info",
-        );
+        const kept = ctx.dataset.data.filter(keepRow);
+        if (!kept.length) {
+          V.log(`⚠️ No rows have ${ctx.dataset.headers[colIdx]} ${inp.op} ${value}, so I kept every row. Check the spelling.`, "warn");
+          break;
+        }
+        ctx.dataset.data = kept;
+        if (ctx.trainData) ctx.trainData = ctx.trainData.filter(keepRow);
+        if (ctx.testData) ctx.testData = ctx.testData.filter(keepRow);
+        V.log(`🔍 Kept ${kept.length} of ${before} rows`, "info");
         break;
       }
 
       // ── MACHINE LEARNING ──
       case "create_knn": {
+        inp.model = cleanName(inp.model, "myKNN");
         ctx.models[inp.model] = {
           type: "knn",
           clf: new KNNClassifier(+inp.k),
           k: +inp.k,
         };
         V.log(
-          `🔵 Created KNN classifier "${inp.model}" (k=${inp.k})`,
+          `🔵 Created KNN "${inp.model}": ${inp.k} neighbors will vote`,
           "success",
         );
         rememberModel(ctx, inp.model);
         break;
       }
       case "create_decision_tree": {
+        inp.model = cleanName(inp.model, "myTree");
+        const depth = inp.depth ?? 5;
         ctx.models[inp.model] = {
           type: "tree",
-          clf: new DecisionTreeClassifier(),
+          clf: new DecisionTreeClassifier(depth),
         };
-        V.log(`🌳 Created Decision Tree "${inp.model}"`, "success");
+        V.log(`🌳 Created Decision Tree "${inp.model}": it can ask up to ${depth === 1 ? "1 question" : `${depth} questions`}`, "success");
         rememberModel(ctx, inp.model);
         break;
       }
       case "create_linear_reg": {
+        inp.model = cleanName(inp.model, "myReg");
         // store feature/label spec on the model for later use
-        const featuresSpec = inp.features || "0";
-        const labelSpec = inp.label || "last";
+        const featuresSpec = inp.features ?? null;
+        const labelSpec = inp.label ?? null;
         ctx.models[inp.model] = {
           type: "reg",
           clf: new LinearRegression(),
           featuresSpec,
           labelSpec,
         };
-        V.log(
-          `📈 Created Linear Regression "${inp.model}" (features=${featuresSpec}, label=${labelSpec})`,
-          "success",
-        );
+        V.log(`📈 Created Linear Regression "${inp.model}"`, "success");
         rememberModel(ctx, inp.model);
         break;
       }
       case "create_logistic_reg": {
+        inp.model = cleanName(inp.model, "myLogReg");
         ctx.models[inp.model] = {
           type: "logreg",
           clf: new LogisticRegression(),
@@ -1402,218 +2423,502 @@ NB.EXECUTOR = (() => {
         break;
       }
       case "create_kmeans": {
+        inp.model = cleanName(inp.model, "myKMeans");
         ctx.models[inp.model] = {
           type: "kmeans",
           clf: new KMeans(+inp.k),
           k: +inp.k,
         };
         V.log(
-          `🎯 Created K-Means clusterer "${inp.model}" (k=${inp.k})`,
+          `🎯 Created K-Means "${inp.model}": it will look for ${inp.k} groups`,
           "success",
         );
         rememberModel(ctx, inp.model);
         break;
       }
       case "train_model": {
+        if (ctx.buildingNetwork) {
+          V.log('⚠️ Put this block under the "neural network" block, not inside it. Only layers go inside.', "warn");
+          break;
+        }
         const mdl = findModel(ctx, inp.model);
-        const modelName = mdl ? Object.keys(ctx.models).find((k) => ctx.models[k] === mdl) : inp.model;
+        const modelName = nameOf(ctx, mdl, inp.model);
         if (!mdl) {
-          V.log(`❌ There's no model to train yet. Add a "create" block above this one first!`, "error");
+          V.log(`❌ There's no model to train yet. Add a model block above this one first!`, "error");
           break;
         }
         const rows = ctx.trainData || ctx.dataset?.data;
+        if (!ctx.dataset) {
+          V.log("⚠️ Load a dataset first!", "warn");
+          break;
+        }
         if (!rows || !rows.length) {
-          V.log("⚠️ Load and split a dataset first!", "warn");
+          V.log('⚠️ There are no practice rows left to learn from. Did "keep rows where" take them all out?', "warn");
+          break;
+        }
+        if (mdl.type === "nn") {
+          if (await trainNetwork(ctx, mdl, modelName, rows)) G.trackStat("models_trained");
+          break;
+        }
+        const hasSpec = mdl.type === "reg" && (mdl.featuresSpec != null || mdl.labelSpec != null);
+        if (!hasSpec && rows.some((r) => r.slice(0, -1).some((v) => v === "" || v == null || isNaN(+v)))) {
+          V.log('⚠️ Some clue columns have words or empty spots in them, and models need numbers. Use "leave out" to take those columns out.', "warn");
           break;
         }
         if (mdl.type === "kmeans") {
           const X = rows.map((r) => r.slice(0, -1).map(Number));
-          V.log(
-            `🏋️ Clustering "${modelName}" on ${X.length} examples (k=${mdl.k})...`,
-            "info",
-          );
+          V.log(`🏋️ "${modelName}" is looking for ${mdl.k} groups in ${X.length} examples...`, "info");
           await sleep(300);
           mdl.clf.train(X);
           mdl.trainData = rows;
+          mdl.trainedOn = trainedOnNow(ctx);
           const counts = {};
           mdl.clf.labels.forEach((l) => (counts[l] = (counts[l] || 0) + 1));
           V.log(
-            `✅ Clustering complete! Groups: ${Object.entries(counts)
-              .map(([k, v]) => `cluster ${k}: ${v}`)
+            `✅ Found the groups! ${Object.entries(counts)
+              .map(([k, v]) => `Group ${k}: ${v}`)
               .join(", ")}`,
             "success",
           );
-        } else {
-          // If this is a linear regression and the model stored feature/label specs, use them
-          if (mdl.type === "reg" && (mdl.featuresSpec || mdl.labelSpec)) {
-            // parse feature indices (comma-separated indices or names)
-            const headers = ctx.dataset?.headers || null;
-            const parseSpecToIndices = (spec) => {
-              if (!spec) return [];
-              if (spec === "last") return [rows[0].length - 1];
-              const parts = String(spec)
-                .split(",")
-                .map((s) => s.trim());
-              const inds = [];
-              parts.forEach((p) => {
-                if (/^\d+$/.test(p)) inds.push(+p);
-                else if (headers) {
-                  const idx = headers.indexOf(p);
-                  if (idx >= 0) inds.push(idx);
-                }
-              });
-              return inds;
-            };
-
-            const featIndices = parseSpecToIndices(
-              mdl.featuresSpec || inp.features || "0",
-            );
-            let labelIdx = null;
-            if ((mdl.labelSpec || inp.label || "last") === "last")
-              labelIdx = rows[0].length - 1;
-            else {
-              const lab = mdl.labelSpec || inp.label || "last";
-              if (/^\d+$/.test(lab)) labelIdx = +lab;
-              else if (ctx.dataset?.headers)
-                labelIdx = ctx.dataset.headers.indexOf(lab);
-            }
-
-            if (!featIndices.length || labelIdx === null || labelIdx < 0) {
-              V.log(
-                "⚠️ Invalid feature or label specification for linear regression. Use column indices or header names.",
-                "warn",
-              );
-            } else {
-              V.log(
-                `🏋️ Training "${inp.model}" on ${rows.length} examples using features [${featIndices}] -> label ${labelIdx}...`,
-                "info",
-              );
-              await sleep(300);
-              mdl.clf.trainFromRows(rows, featIndices, labelIdx);
-              mdl.trainData = rows;
-              // store resolved indices for later visualization
-              mdl.featureIndices = featIndices;
-              mdl.labelIndex = labelIdx;
-              V.log(`✅ Training complete for "${inp.model}"!`, "success");
-            }
-          } else {
-            const { X, Y } = getXY(rows);
-            V.log(
-              `🏋️ Training "${inp.model}" on ${X.length} examples...`,
-              "info",
-            );
-            await sleep(300);
-            mdl.clf.train(X, Y);
-            mdl.trainData = rows;
-            V.log(`✅ Training complete for "${inp.model}"!`, "success");
+        } else if (mdl.type === "reg") {
+          // Older saves typed which columns to use; new blocks use every
+          // column as a clue to guess the last one
+          const width = rows[0].length;
+          const headers = ctx.dataset?.headers || [];
+          const toIndex = (p) => (/^\d+$/.test(p) ? +p : headers.indexOf(p));
+          let featIndices = Array.from({ length: width - 1 }, (_, i) => i);
+          let labelIdx = width - 1;
+          if (mdl.featuresSpec != null) {
+            featIndices = String(mdl.featuresSpec).split(",").map((t) => toIndex(t.trim())).filter((i) => i >= 0 && i < width);
           }
+          if (mdl.labelSpec != null && mdl.labelSpec !== "last") labelIdx = toIndex(String(mdl.labelSpec));
+          if (!featIndices.length || labelIdx < 0) {
+            V.log("⚠️ Couldn't find those columns. Use column numbers or column names.", "warn");
+            break;
+          }
+          if (rows.some((r) => isNaN(+r[labelIdx]))) {
+            V.log(`⚠️ Linear regression predicts a number, but "${headers[labelIdx] || "the last column"}" has words in it. Try House Prices, or a model that picks a kind, like KNN.`, "warn");
+            break;
+          }
+          V.log(`🏋️ Training "${modelName}" on ${rows.length} practice examples...`, "info");
+          await sleep(300);
+          mdl.clf.trainFromRows(rows, featIndices, labelIdx);
+          mdl.trainData = rows;
+          mdl.trainedOn = trainedOnNow(ctx);
+          mdl.featureIndices = featIndices;
+          mdl.labelIndex = labelIdx;
+          V.log(`✅ Training done for "${modelName}"!`, "success");
+        } else {
+          const { X, Y } = getXY(rows);
+          if (looksLikeNumberAnswers(rows)) {
+            V.log("ℹ️ This data's answer is a number with lots of different values, so this model will rarely get it exactly right. Linear regression is a better fit.", "info");
+          }
+          V.log(`🏋️ Training "${modelName}" on ${X.length} practice examples...`, "info");
+          await sleep(300);
+          mdl.clf.train(X, Y);
+          mdl.trainData = rows;
+          mdl.trainedOn = trainedOnNow(ctx);
+          V.log(`✅ Training done for "${modelName}"!`, "success");
         }
         G.trackStat("models_trained");
         break;
       }
       case "show_accuracy": {
-        const mdl = findModel(ctx, inp.model);
-        if (!mdl) {
-          V.log(`❌ There's no model yet. Create and train one first!`, "error");
+        if (ctx.buildingNetwork) {
+          V.log('⚠️ Put this block under the "neural network" block, not inside it. Only layers go inside.', "warn");
           break;
         }
+        const mdl = findModel(ctx, inp.model);
+        const modelName = nameOf(ctx, mdl, inp.model);
+        if (!mdl) {
+          V.log(`❌ There's no model to test yet. Create and train one first!`, "error");
+          break;
+        }
+        if (!isTrained(mdl)) {
+          V.log(`⚠️ Train "${modelName}" before testing it.`, "warn");
+          break;
+        }
+        if (!sameData(ctx, mdl, modelName)) break;
         const rows = ctx.testData || ctx.dataset?.data;
-        if (!rows) {
-          V.log('⚠️ No test data! Use "split data" first.', "warn");
+        if (!rows || !rows.length) {
+          V.log("⚠️ Load a dataset first!", "warn");
+          break;
+        }
+        if (!ctx.testData) {
+          V.log('ℹ️ There\'s no test data yet, so this test uses the practice data. Add "split into practice and test" for a fair test.', "info");
+        }
+        const kind = modelKind(mdl);
+        if (kind === "groups") {
+          V.log(`⚠️ K-Means finds groups without being told the answers, so there's nothing to grade. Use "show clusters" to look at the groups.`, "warn");
           break;
         }
         await sleep(200);
-        const acc = computeAccuracy(mdl.clf, rows);
+        if (kind === "number") {
+          const labelIdx = mdl.labelIndex ?? rows[0].length - 1;
+          const preds = asPredictor(mdl).predictMany(rows);
+          const avgOff = preds.reduce((sum, p, i) => sum + Math.abs(p - +rows[i][labelIdx]), 0) / rows.length;
+          const column = ctx.dataset?.headers?.[labelIdx] || "the answer";
+          const off = Math.round(avgOff * 10) / 10;
+          V.log(`🎯 "${modelName}" was off by about ${off} on average (${column}) on ${rows.length} test examples`, "success");
+          V.showGuessError(modelName, off, column);
+          break;
+        }
+        const acc = computeAccuracy(asPredictor(mdl), rows);
         ctx.lastAccuracy = acc;
-        V.log(
-          `🎯 "${inp.model}" accuracy: ${Math.round(acc * 100)}% on ${rows.length} test examples`,
-          "success",
-        );
-        V.showAccuracyResult(inp.model, acc);
+        const right = Math.round(acc * rows.length);
+        V.log(`🎯 Test score for "${modelName}": ${Math.round(acc * 100)}% (${right} of ${rows.length} right)`, "success");
+        if (rows.length < 20) {
+          V.log(`ℹ️ The test only had ${rows.length === 1 ? "1 example" : `${rows.length} examples`}, so each one is worth ${Math.round(100 / rows.length)}% and the score can jump around a lot. Run it again a few times, or try "70% / 30%" for a bigger test.`, "info");
+        }
+        V.showAccuracyResult(modelName, acc);
         G.trackStat("best_accuracy", Math.round(acc * 100));
         if (acc >= 0.9) G.awardXP(20, "High accuracy!");
         break;
       }
       case "predict_ml": {
         const mdl = findModel(ctx, inp.model);
+        const modelName = nameOf(ctx, mdl, inp.model);
         if (!mdl) {
           V.log(`❌ There's no model yet. Create and train one first!`, "error");
           break;
         }
-        const x = inp.input.split(",").map(Number);
-        const pred = mdl.clf.predict(x);
-        const probs = mdl.clf.predictProbs ? mdl.clf.predictProbs(x) : null;
+        if (!isTrained(mdl)) {
+          V.log(`⚠️ Train "${modelName}" before asking it to predict.`, "warn");
+          break;
+        }
+        if (!sameData(ctx, mdl, modelName)) break;
+        const headers = ctx.dataset?.headers || [];
+        const codes = ctx.dataset?.codes || {};
+        // The columns this model looks at, and the one it guesses
+        const used = mdl.type === "reg" && mdl.featureIndices ? mdl.featureIndices : headers.slice(0, -1).map((_, i) => i);
+        const answerIdx = mdl.type === "reg" && mdl.labelIndex != null ? mdl.labelIndex : headers.length - 1;
+        // Commas split the values, so a word can have spaces ("light green")
+        const raw = String(inp.input || "");
+        const parts = (raw.includes(",") ? raw.split(",") : raw.split(/\s+/)).map((v) => v.trim()).filter(Boolean);
+        let unknown = null;
+        let x = parts.map((v, i) => {
+          if (v !== "" && !isNaN(+v)) return +v;
+          // Words like "red" or "yes" become the number the model learned them as
+          const col = headers[used[i]];
+          const map = codes[col];
+          const word = map && Object.keys(map).find((w) => w.toLowerCase() === v.toLowerCase());
+          if (word != null) return map[word];
+          if (!unknown) unknown = { v, col, choices: map ? Object.keys(map) : null };
+          return NaN;
+        });
+        const pics = ctx.dataset?.image;
+        if (pics && x.length !== pics.width * pics.height && modelKind(mdl) !== "number") {
+          // Nobody types 256 pixel numbers, so pick a picture the model hasn't practiced on
+          const pool = ctx.testData?.length ? ctx.testData : ctx.dataset.data;
+          const row = pool[Math.floor(Math.random() * pool.length)];
+          x = row.slice(0, -1).map(Number);
+          const truth = row[row.length - 1];
+          if (mdl.type === "kmeans") {
+            const group = `Group ${mdl.clf.predict(x)}`;
+            ctx.lastPrediction = group;
+            ctx.lastPredConfidence = null;
+            V.showPicturePrediction(x, pics.width, pics.height, group, null, null);
+            V.log(`🔮 Picked a test picture of a ${truth}. "${modelName}" puts it in ${group.toLowerCase()}`, "success");
+            break;
+          }
+          const predictor = asPredictor(mdl);
+          const guess = predictor.predict(x);
+          const probs = predictor.predictProbs ? predictor.predictProbs(x) : null;
+          ctx.lastPrediction = guess;
+          ctx.lastPredConfidence = probs ? Math.max(...Object.values(probs)) : null;
+          V.showPicturePrediction(x, pics.width, pics.height, guess, truth, probs);
+          V.log(`🔮 Picked a test picture of a ${truth}. "${modelName}" predicts: ${guess} ${String(guess) === String(truth) ? "✓" : "✗"}`, "success");
+          break;
+        }
+        // Show a word column's value as its word again
+        const asWord = (col, value) => {
+          const map = codes[col];
+          const word = map && Object.keys(map).find((w) => map[w] === +value);
+          return word ?? value;
+        };
+        // The example flower in the block only fits the Iris data. With other
+        // data, or an empty box, ask about a real example from the test data.
+        const defaultInput = NB.getBlockDef("predict_ml").label.find((it) => it?.name === "input")?.default;
+        const typedDefault = raw.replace(/\s/g, "") === String(defaultInput).replace(/\s/g, "");
+        let truth = null;
+        if (!x.length || (typedDefault && ctx.dataset?.name !== "Iris Flowers")) {
+          const pool = ctx.testData?.length ? ctx.testData : ctx.dataset?.data || [];
+          if (!pool.length) {
+            V.log("⚠️ Load a dataset first!", "warn");
+            break;
+          }
+          const row = pool[Math.floor(Math.random() * pool.length)];
+          x = used.map((i) => +row[i]);
+          truth = asWord(headers[answerIdx], row[answerIdx]);
+          const shown = used.slice(0, 6).map((i) => `${headers[i]} ${asWord(headers[i], row[i])}`).join(", ");
+          const more = used.length > 6 ? `, and ${used.length - 6} more` : "";
+          V.log(`🔮 Picked an example from the test data: ${shown}${more}`, "info");
+          unknown = null;
+        }
+        const expected = mdl.type === "nn" ? mdl.inputDim
+          : mdl.type === "kmeans" ? mdl.clf.centroids[0]?.length
+          : used.length;
+        if (expected && x.length !== expected) {
+          const cols = used.map((i) => headers[i]).filter(Boolean).join(", ");
+          V.log(`⚠️ This model looks at ${expected} columns${cols ? ` (${cols})` : ""}, so type ${expected} values, separated by commas.`, "warn");
+          break;
+        }
+        if (unknown) {
+          V.log(unknown.choices
+            ? `⚠️ I don't know "${unknown.v}" for ${unknown.col}. Try one of: ${unknown.choices.join(", ")}`
+            : `⚠️ ${unknown.col} needs a number, not "${unknown.v}".`, "warn");
+          break;
+        }
+        const check = (guess) => (truth == null ? "" : ` (the real answer: ${truth}) ${String(guess) === String(truth) ? "✓" : "✗"}`);
+        if (mdl.type === "reg") {
+          const guess = Math.round(mdl.clf.predict(x) * 10) / 10;
+          const column = headers[answerIdx] || "answer";
+          ctx.lastPrediction = guess;
+          ctx.lastPredConfidence = null;
+          V.log(`🔮 "${modelName}" guesses ${column} = ${guess}${truth == null ? "" : ` (the real answer: ${truth})`}`, "success");
+          V.showPredictionCard(String(guess), null, null);
+          break;
+        }
+        if (mdl.type === "kmeans") {
+          const group = mdl.clf.predict(x);
+          ctx.lastPrediction = `Group ${group}`;
+          ctx.lastPredConfidence = null;
+          V.log(`🔮 "${modelName}" puts it in group ${group}`, "success");
+          V.showPredictionCard(`Group ${group}`, null, null);
+          break;
+        }
+        const predictor = asPredictor(mdl);
+        const pred = predictor.predict(x);
+        const probs = predictor.predictProbs ? predictor.predictProbs(x) : null;
         ctx.lastPrediction = pred;
-        ctx.lastPredConfidence = probs
-          ? Math.max(...Object.values(probs))
-          : null;
-        V.log(`🔮 Prediction for [${inp.input}]: ${pred}`, "success");
+        ctx.lastPredConfidence = probs ? Math.max(...Object.values(probs)) : null;
+        V.log(`🔮 "${modelName}" predicts: ${pred}${check(pred)}`, "success");
         V.showPredictionCard(String(pred), ctx.lastPredConfidence, probs);
+        break;
+      }
+      case "guess_drawing": {
+        const mdl = findModel(ctx, inp.model);
+        const modelName = nameOf(ctx, mdl, inp.model);
+        if (!mdl) {
+          V.log(`❌ There's no model yet. Make one, train it on pictures, then it can guess your drawing.`, "error");
+          break;
+        }
+        const pics = ctx.dataset?.image;
+        if (!pics) {
+          V.log('⚠️ This block needs a model that learned from pictures. Load "My drawings" or "Shapes (pictures)", then train on it.', "warn");
+          break;
+        }
+        if (!isTrained(mdl)) {
+          V.log(`⚠️ Train "${modelName}" first, then it can guess your drawing.`, "warn");
+          break;
+        }
+        if (!sameData(ctx, mdl, modelName)) break;
+        if (modelKind(mdl) === "number") {
+          V.log(`⚠️ "${modelName}" guesses numbers, not kinds of pictures. Try KNN or a neural network.`, "warn");
+          break;
+        }
+        const kinds = [...new Set(ctx.dataset.data.map((r) => r[r.length - 1]))];
+        const drawing = await NB.MYDATA.askDrawing({
+          title: `Draw something for "${modelName}" to guess`,
+          hint: modelKind(mdl) === "groups" ? "" : `It knows: ${kinds.join(", ")}`,
+          size: pics.width,
+          isStopped: () => ctx.stopped,
+        });
+        if (ctx.stopped) break;
+        if (!drawing) {
+          V.log("ℹ️ The drawing pad was closed, so there was nothing to guess.", "info");
+          break;
+        }
+        if (mdl.type === "kmeans") {
+          const group = `Group ${mdl.clf.predict(drawing)}`;
+          ctx.lastPrediction = group;
+          ctx.lastPredConfidence = null;
+          V.showPicturePrediction(drawing, pics.width, pics.height, group, null, null);
+          V.log(`🔮 "${modelName}" puts your drawing in ${group.toLowerCase()}`, "success");
+          break;
+        }
+        const predictor = asPredictor(mdl);
+        const guess = predictor.predict(drawing);
+        const probs = predictor.predictProbs ? predictor.predictProbs(drawing) : null;
+        ctx.lastPrediction = guess;
+        ctx.lastPredConfidence = probs ? Math.max(...Object.values(probs)) : null;
+        V.showPicturePrediction(drawing, pics.width, pics.height, guess, null, probs);
+        const sure = ctx.lastPredConfidence != null ? ` (${Math.round(ctx.lastPredConfidence * 100)}% sure)` : "";
+        V.log(`🔮 "${modelName}" thinks your drawing is ${/^[aeiou]/i.test(String(guess)) ? "an" : "a"} ${guess}${sure}`, "success");
+        break;
+      }
+      case "drop_column":
+      case "set_answer": {
+        if (!ctx.dataset) {
+          V.log("⚠️ Load a dataset first!", "warn");
+          break;
+        }
+        if (ctx.dataset.image) {
+          V.log("⚠️ This data is pictures, and its columns are pixels. Pick a dataset with named columns, like Iris Flowers.", "warn");
+          break;
+        }
+        const headers = ctx.dataset.headers;
+        const want = String(inp.col ?? "").trim();
+        let c = headers.indexOf(want);
+        if (c < 0) c = headers.findIndex((h) => String(h).toLowerCase() === want.toLowerCase());
+        if (c < 0) {
+          V.log(`⚠️ ${want && want !== "a column" ? `There's no column called "${want}".` : "Pick a column in the block's list."} This data's columns are: ${headers.join(", ")}`, "warn");
+          break;
+        }
+        const last = headers.length - 1;
+        const name = headers[c];
+        // Changes every copy of the data the same way
+        const reshape = (fn) => {
+          ctx.dataset = { ...ctx.dataset, headers: fn(headers), data: ctx.dataset.data.map(fn) };
+          if (ctx.trainData) ctx.trainData = ctx.trainData.map(fn);
+          if (ctx.testData) ctx.testData = ctx.testData.map(fn);
+        };
+        if (id === "drop_column") {
+          if (c === last) {
+            V.log(`⚠️ "${name}" is the answer, so it can't be left out. To guess something else, use "make … the answer".`, "warn");
+            break;
+          }
+          if (headers.length <= 2) {
+            V.log(`⚠️ "${name}" is the last clue left, and a model needs at least one clue.`, "warn");
+            break;
+          }
+          reshape((row) => row.filter((_, i) => i !== c));
+          V.log(`🙈 Left out ${name}. Your models can't see it anymore. Does the test score change?`, "info");
+        } else {
+          if (c === last) {
+            V.log(`🎯 "${name}" is already the answer the models learn to guess.`, "info");
+            break;
+          }
+          const oldAnswer = headers[last];
+          reshape((row) => [...row.filter((_, i) => i !== c), row[c]]);
+          const codes = { ...(ctx.dataset.codes || {}) };
+          const mapAll = (col, fn) => {
+            const at = ctx.dataset.headers.indexOf(col);
+            const each = (row) => row.map((v, i) => (i === at ? fn(v) : v));
+            ctx.dataset = { ...ctx.dataset, data: ctx.dataset.data.map(each) };
+            if (ctx.trainData) ctx.trainData = ctx.trainData.map(each);
+            if (ctx.testData) ctx.testData = ctx.testData.map(each);
+          };
+          // A word column that becomes the answer gets its words back
+          if (codes[name]) {
+            const words = Object.fromEntries(Object.entries(codes[name]).map(([w, n]) => [n, w]));
+            mapAll(name, (v) => words[v] ?? v);
+            delete codes[name];
+          }
+          // The old answer is a clue now, and clues must be numbers
+          const values = ctx.dataset.data.map((r) => r[r.length - 2]);
+          if (values.some((v) => v === "" || v == null || isNaN(+v))) {
+            const kinds = [...new Set(values.map(String))].sort();
+            codes[oldAnswer] = Object.fromEntries(kinds.map((k, i) => [k, i]));
+            mapAll(oldAnswer, (v) => codes[oldAnswer][String(v)]);
+            const list = kinds.length <= 4 ? `: ${kinds.map((k, i) => `${k} = ${i}`).join(", ")}` : ` (0 to ${kinds.length - 1})`;
+            V.log(`ℹ️ ${oldAnswer} is a clue now, and models need numbers, so its words became numbers${list}.`, "info");
+          }
+          ctx.dataset = { ...ctx.dataset, codes };
+          V.log(`🎯 Your models will now learn to guess ${name}. Every other column is a clue.`, "info");
+        }
         break;
       }
       case "show_confusion_matrix": {
         const mdl = findModel(ctx, inp.model);
+        const modelName = nameOf(ctx, mdl, inp.model);
         if (!mdl) {
           V.log(`❌ There's no model yet. Create and train one first!`, "error");
           break;
         }
-        const rows = ctx.testData || ctx.dataset?.data;
-        if (!rows) {
-          V.log("⚠️ Need test data!", "warn");
+        if (!isTrained(mdl)) {
+          V.log(`⚠️ Train "${modelName}" first.`, "warn");
           break;
         }
-        const { matrix, labels } = computeConfusionMatrix(mdl.clf, rows);
+        if (!sameData(ctx, mdl, modelName)) break;
+        if (modelKind(mdl) !== "answer") {
+          V.log("⚠️ A confusion matrix needs a model that picks a kind, like KNN or a decision tree.", "warn");
+          break;
+        }
+        const rows = ctx.testData || ctx.dataset?.data;
+        if (!rows) {
+          V.log("⚠️ Load a dataset first!", "warn");
+          break;
+        }
+        const { matrix, labels } = computeConfusionMatrix(asPredictor(mdl), rows);
         V.showConfusionMatrix(matrix, labels);
-        V.log(`📊 Confusion matrix shown for "${inp.model}"`, "info");
+        V.log(`📊 Confusion matrix shown for "${modelName}"`, "info");
         break;
       }
       case "compare_models": {
-        const m1 = ctx.models[inp.m1],
-          m2 = ctx.models[inp.m2];
-        if (!m1 || !m2) {
-          V.log("❌ Both models must exist!", "error");
+        // A default or missing name stands for one of the two newest models
+        const made = [...(ctx.modelOrder || [])].reverse().filter((n) => ctx.models[n]);
+        const comparable = made.filter((n) => modelKind(ctx.models[n]) === "answer");
+        const newestFirst = comparable.length >= 2 ? comparable : made;
+        let n1 = ctx.models[inp.m1] ? inp.m1 : null;
+        let n2 = ctx.models[inp.m2] ? inp.m2 : null;
+        if (!n2) n2 = newestFirst.find((n) => n !== n1) || null;
+        if (!n1) n1 = newestFirst.find((n) => n !== n2) || null;
+        if (!n1 || !n2) {
+          V.log("⚠️ Compare needs two models. Make two (like a KNN and a decision tree) and train both.", "warn");
+          break;
+        }
+        if (n1 === n2) {
+          V.log(`⚠️ Both sides say "${n1}". Pick two different models to compare.`, "warn");
+          break;
+        }
+        [[inp.m1, n1], [inp.m2, n2]].forEach(([asked, used]) => {
+          if (asked !== used && !DEFAULT_MODEL_NAMES.has(asked)) {
+            V.log(`ℹ️ There's no model called "${asked}", so I used "${used}".`, "info");
+          }
+        });
+        inp = { ...inp, m1: n1, m2: n2 };
+        const m1 = ctx.models[n1],
+          m2 = ctx.models[n2];
+        const untrained = [[inp.m1, m1], [inp.m2, m2]].filter(([, m]) => !isTrained(m)).map(([n]) => `"${n}"`);
+        if (untrained.length) {
+          V.log(`⚠️ Train ${untrained.join(" and ")} before comparing.`, "warn");
+          break;
+        }
+        if (!sameData(ctx, m1, n1) || !sameData(ctx, m2, n2)) break;
+        if (modelKind(m1) !== "answer" || modelKind(m2) !== "answer") {
+          V.log("⚠️ Compare works with models that pick a kind, like KNN, a decision tree or a neural network.", "warn");
           break;
         }
         const rows = ctx.testData || ctx.dataset?.data;
         if (!rows) {
-          V.log("⚠️ Need test data!", "warn");
+          V.log("⚠️ Load a dataset first!", "warn");
           break;
         }
-        const a1 = computeAccuracy(m1.clf, rows),
-          a2 = computeAccuracy(m2.clf, rows);
+        const a1 = computeAccuracy(asPredictor(m1), rows),
+          a2 = computeAccuracy(asPredictor(m2), rows);
         V.showBarChart(
           [inp.m1, inp.m2],
           [Math.round(a1 * 100), Math.round(a2 * 100)],
-          "Model Accuracy Comparison (%)",
+          "Test scores (%)",
           ["#3B82F6", "#10B981"],
         );
-        V.log(
-          `⚔️ ${inp.m1}: ${Math.round(a1 * 100)}% vs ${inp.m2}: ${Math.round(a2 * 100)}%`,
-          "info",
-        );
+        const winner = a1 === a2 ? "It's a tie!" : `${a1 > a2 ? inp.m1 : inp.m2} wins!`;
+        V.log(`⚔️ ${inp.m1}: ${Math.round(a1 * 100)}% vs ${inp.m2}: ${Math.round(a2 * 100)}%. ${winner}`, "info");
         break;
       }
       case "show_clusters": {
         const mdl = findModel(ctx, inp.model, "kmeans");
-        const modelName = mdl ? Object.keys(ctx.models).find((k) => ctx.models[k] === mdl) : inp.model;
+        const modelName = nameOf(ctx, mdl, inp.model);
         if (!mdl) {
-          V.log(
-            `❌ K-Means model "${inp.model}" not found. Create and train it first!`,
-            "error",
-          );
+          V.log('⚠️ "show clusters" works with K-Means. Make a K-Means model and train it first.', "warn");
           break;
         }
         const rows = mdl.trainData || ctx.dataset?.data;
         if (!rows || !mdl.clf.labels.length) {
-          V.log("⚠️ Train your K-Means model first!", "warn");
+          V.log(`⚠️ Train "${modelName}" first.`, "warn");
           break;
         }
+        const clueCols = mdl.clf.centroids[0].map((_, i) => i);
+        const cx = chartColumn(ctx, rows, inp.x, clueCols);
+        const cy = cx == null ? null : chartColumn(ctx, rows, inp.y, clueCols);
+        if (cx == null || cy == null) break;
         V.showClusterPlot(
           rows,
           mdl.clf.labels,
           mdl.clf.centroids,
-          +inp.x,
-          +inp.y,
+          cx,
+          cy,
           ctx.dataset?.headers,
         );
         V.log(`🗺️ Cluster plot shown for "${modelName}"`, "info");
@@ -1621,15 +2926,13 @@ NB.EXECUTOR = (() => {
       }
       case "show_regression_line": {
         const mdl = findModel(ctx, inp.model, "reg");
+        const modelName = nameOf(ctx, mdl, inp.model);
         if (!mdl) {
-          V.log(
-            `❌ Linear regression "${inp.model}" not found. Create and train it first!`,
-            "error",
-          );
+          V.log('⚠️ "show regression line" works with linear regression. Make a linear regression model and train it first.', "warn");
           break;
         }
         if (!mdl.clf.weights) {
-          V.log("⚠️ Train your regression model first!", "warn");
+          V.log(`⚠️ Train "${modelName}" first.`, "warn");
           break;
         }
         const rows = mdl.trainData || ctx.testData || ctx.dataset?.data;
@@ -1639,12 +2942,13 @@ NB.EXECUTOR = (() => {
         }
         // determine which feature and label to use for plotting
         const headers = ctx.dataset?.headers;
-        const featureIdx =
-          mdl.featureIndices && mdl.featureIndices.length
-            ? mdl.featureIndices[0]
-            : typeof inp.x !== "undefined"
-              ? +inp.x
-              : 0;
+        const featureIdx = chartColumn(
+          ctx,
+          rows,
+          inp.x,
+          mdl.featureIndices?.length ? mdl.featureIndices : rows[0].slice(0, -1).map((_, i) => i),
+        );
+        if (featureIdx == null) break;
         const labelIdx =
           typeof mdl.labelIndex !== "undefined"
             ? mdl.labelIndex
@@ -1652,26 +2956,31 @@ NB.EXECUTOR = (() => {
         const xCol = featureIdx;
         const yCol = labelIdx;
         const points = rows.map((r) => ({ x: +r[xCol], y: +r[yCol] }));
-        const line = buildRegressionLine(rows, mdl.clf, xCol);
+        // The model only sees its own feature columns, so give it just those
+        const predictor = asPredictor(mdl);
+        const line = buildRegressionLine(rows, { predict: (f) => predictor.predictMany([f])[0] }, xCol);
         V.showRegressionLine(
           points,
           line,
           headers?.[xCol] || `Col ${xCol}`,
           headers?.[yCol] || "Target",
-          inp.model,
+          modelName,
         );
-        V.log(`📈 Regression line chart shown for "${inp.model}"`, "info");
+        V.log(`📈 Regression line chart shown for "${modelName}"`, "info");
         break;
       }
       case "show_roc_curve": {
         const mdl = findModel(ctx, inp.model, "logreg");
+        const modelName = nameOf(ctx, mdl, inp.model);
         if (!mdl) {
-          V.log(
-            `❌ Logistic regression "${inp.model}" not found. Create and train it first!`,
-            "error",
-          );
+          V.log('⚠️ "show ROC curve" works with logistic regression. Make a logistic regression model and train it first.', "warn");
           break;
         }
+        if (!isTrained(mdl)) {
+          V.log(`⚠️ Train "${modelName}" first.`, "warn");
+          break;
+        }
+        if (!sameData(ctx, mdl, modelName)) break;
         const rows = ctx.testData || ctx.dataset?.data;
         if (!rows || !rows.length) {
           V.log("⚠️ Load and split a dataset first!", "warn");
@@ -1680,7 +2989,7 @@ NB.EXECUTOR = (() => {
         const roc = computeROC(mdl.clf, rows);
         if (!roc) {
           V.log(
-            "⚠️ ROC curve needs a binary classification problem with both classes present!",
+            "⚠️ An ROC curve needs a yes-or-no answer (like survived: 0 or 1), with both answers in the test data.",
             "warn",
           );
           break;
@@ -1689,257 +2998,146 @@ NB.EXECUTOR = (() => {
           roc.fpr,
           roc.tpr,
           roc.auc,
-          inp.model,
+          modelName,
           roc.posClass,
           roc.negClass,
           !roc.binary,
         );
         const aucPct = Math.round(roc.auc * 100);
         V.log(
-          `📉 ROC curve for "${inp.model}" — AUC: ${aucPct}%${!roc.binary ? ` (class "${roc.posClass}" vs rest)` : ""}`,
+          `📉 ROC curve for "${modelName}": the area under it (AUC) is ${aucPct}%${!roc.binary ? `, for "${roc.posClass}" against everything else` : ""}`,
           "success",
         );
         break;
       }
 
       // ── NEURAL NETWORKS ──
-      case "create_nn": {
-        ctx.models[inp.model] = {
-          type: "nn",
-          net: new TFNeuralNetwork(inp.model),
-        };
-        V.log(`🧠 Created neural network "${inp.model}"`, "success");
+      case "neural_network": {
+        const name = cleanName(inp.model, "myNN");
+        const rounds = Math.max(1, Math.min(300, Math.round(+inp.rounds) || 50));
+        ctx.models[name] = { type: "nn", net: new TFNeuralNetwork(name), rounds };
+        ctx.buildingNetwork = ctx.models[name];
+        V.log(`🧠 Building neural network "${name}"...`, "info");
+        rememberModel(ctx, name);
         break;
       }
-      case "add_dense_layer": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "nn") {
-          V.log(`❌ Neural network "${inp.model}" not found`, "error");
+      case "linear_layer":
+      case "relu_layer":
+      case "dropout_layer":
+      case "conv_layer":
+      case "pool_layer": {
+        const net = ctx.buildingNetwork?.net;
+        if (!net) {
+          V.log('⚠️ Layer blocks go inside a "neural network" block. Drag this layer into the network\'s mouth.', "warn");
           break;
         }
-        mdl.net.addDenseLayer(+inp.neurons, inp.act);
-        V.log(
-          `➕ Added Dense(${inp.neurons}, ${inp.act}) to "${inp.model}"`,
-          "info",
-        );
-        break;
-      }
-      case "add_dropout": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "nn") {
-          V.log(`❌ Neural network "${inp.model}" not found`, "error");
-          break;
-        }
-        mdl.net.addDropout(+inp.rate);
-        V.log(`➕ Added Dropout(rate=${inp.rate}) to "${inp.model}"`, "info");
-        break;
-      }
-      case "compile_nn": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "nn") {
-          V.log(`❌ Neural network "${inp.model}" not found`, "error");
-          break;
-        }
-        mdl.net.compile(inp.loss, inp.opt, +inp.lr);
-        V.log(
-          `⚙️ Compiled "${inp.model}": loss=${inp.loss}, optimizer=${inp.opt}, lr=${inp.lr}`,
-          "success",
-        );
-        break;
-      }
-      case "train_nn": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "nn") {
-          V.log(`❌ Neural network "${inp.model}" not found`, "error");
-          break;
-        }
-        if (!mdl.net.compiled) {
-          V.log("⚠️ Compile the network first!", "warn");
-          break;
-        }
-        const rows = ctx.trainData || ctx.dataset?.data;
-        if (!rows || !rows.length) {
-          V.log("⚠️ Load a dataset first!", "warn");
-          break;
-        }
-
-        const { X, Y } = getXY(rows);
-        const labels = [...new Set(Y)].sort();
-        const labelIdx = Object.fromEntries(labels.map((l, i) => [l, i]));
-        const Y_onehot = Y.map((y) =>
-          labels.map((_, i) => (i === labelIdx[y] ? 1 : 0)),
-        );
-
-        const epochs = Math.max(1, +inp.epochs || 10),
-          batch = Math.max(1, +inp.batch || 32);
-
-        V.log(
-          `🏋️ Training "${inp.model}" for ${epochs} epochs on ${X.length} examples...`,
-          "info",
-        );
-        try {
-          const net = mdl.net;
-          const addedOutput = net.build(X[0].length, labels.length);
-          if (addedOutput) {
-            V.log(`➕ Added an output layer with ${labels.length} neurons, one per class`, "info");
-          }
-          net.history = { loss: [], acc: [] };
-
-          await net.train(X, Y_onehot, epochs, batch, (ep, total, logs) => {
-            if (ep % Math.max(1, Math.floor(total / 5)) === 0 || ep === total) {
-              V.log(`Epoch ${ep}/${total} — Loss: ${(logs.loss || 0).toFixed(4)}`, "info");
-            }
-          });
-          mdl.labels = labels;
-          const finalLoss = mdl.net.history.loss.slice(-1)[0];
-          const finalAcc = mdl.net.history.acc.slice(-1)[0];
-          V.log(
-            `✅ Training complete! Final loss: ${finalLoss}, accuracy: ${(finalAcc * 100).toFixed(1)}%`,
-            "success",
-          );
-          G.trackStat("nn_trained");
-          G.awardXP(30, "Neural network trained");
-        } catch (err) {
-          V.log(`❌ Training error: ${err.message}`, "error");
-          // Simulate training for demo purposes
-          const fakeHistory = { loss: [], acc: [] };
-          let fakeLoss = 1.5,
-            fakeAcc = 0.3;
-          for (let e = 0; e < epochs; e++) {
-            fakeLoss = Math.max(
-              0.05,
-              fakeLoss - fakeLoss * 0.15 + (Math.random() - 0.5) * 0.05,
-            );
-            fakeAcc = Math.min(
-              0.98,
-              fakeAcc + (1 - fakeAcc) * 0.12 + (Math.random() - 0.5) * 0.03,
-            );
-            fakeHistory.loss.push(+fakeLoss.toFixed(4));
-            fakeHistory.acc.push(+fakeAcc.toFixed(4));
-          }
-          mdl.net.history = fakeHistory;
-          V.log(`📊 Simulated training complete (${epochs} epochs)`, "info");
-          G.trackStat("nn_trained");
+        if (id === "linear_layer") {
+          const units = Math.max(1, Math.min(256, Math.round(+inp.units) || 16));
+          net.addDenseLayer(units, undefined);
+          V.log(`➕ Linear layer with ${units === 1 ? "1 neuron" : `${units} neurons`}`, "info");
+        } else if (id === "relu_layer") {
+          net.addActivation("relu");
+          V.log("➕ ReLU", "info");
+        } else if (id === "conv_layer") {
+          const filters = Math.max(1, Math.min(32, Math.round(+inp.filters) || 8));
+          net.addConv(filters);
+          V.log(`➕ Conv layer with ${filters === 1 ? "1 pattern finder" : `${filters} pattern finders`}`, "info");
+        } else if (id === "pool_layer") {
+          net.addPool();
+          V.log("➕ Pool layer: the picture shrinks by half", "info");
+        } else {
+          const pct = Math.max(0, Math.min(80, +inp.rate || 0));
+          net.addDropout(pct / 100);
+          V.log(`➕ Dropout: ${pct}% of neurons nap each round`, "info");
         }
         break;
       }
       case "plot_history": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl) {
-          V.log(`❌ Model "${inp.model}" not found`, "error");
+        const mdl = findModel(ctx, inp.model, "nn");
+        const modelName = nameOf(ctx, mdl, inp.model);
+        const history = mdl?.net?.history;
+        if (!mdl || !history?.loss?.length) {
+          V.log("⚠️ Train a neural network first. Only neural networks practice in rounds, so only they have a progress chart.", "warn");
           break;
         }
-        const history = mdl.net?.history || mdl.history;
-        if (!history?.loss?.length) {
-          V.log("⚠️ No training history yet. Train the model first!", "warn");
-          break;
-        }
-        V.showLineChart(history, `Training History — ${inp.model}`);
-        V.log(`📈 Showing training history for "${inp.model}"`, "info");
+        V.showLineChart(history, `Training progress: ${modelName}`);
+        V.log(`📈 Showing how "${modelName}" improved round by round`, "info");
         break;
       }
-      case "show_model_summary": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl) {
-          V.log(`❌ Model "${inp.model}" not found`, "error");
-          break;
-        }
-        const layers = mdl.net?.layers || mdl.layers || [];
-        if (!layers.length) {
-          V.log("⚠️ No layers added yet!", "warn");
-          break;
-        }
-        V.showModelSummary(inp.model, layers);
-        break;
-      }
-      case "predict_nn": {
-        const mdl = ctx.models[inp.model];
-        if (!mdl || mdl.type !== "nn") {
-          V.log(`❌ Neural network "${inp.model}" not found`, "error");
-          break;
-        }
-        const x = inp.input.split(",").map(Number);
-        try {
-          const probs = mdl.net.predict(x);
-          const labels = mdl.labels || probs.map((_, i) => `Class ${i}`);
-          const maxIdx = probs.indexOf(Math.max(...probs));
-          const pred = labels[maxIdx];
-          const probMap = Object.fromEntries(
-            labels.map((l, i) => [l, probs[i] || 0]),
-          );
-          ctx.lastPrediction = pred;
-          ctx.lastPredConfidence = probs[maxIdx];
-          V.showPredictionCard(String(pred), probs[maxIdx], probMap);
-          V.log(
-            `🔮 Neural network prediction: ${pred} (${Math.round((probs[maxIdx] || 0) * 100)}% confident)`,
-            "success",
-          );
-        } catch (e) {
-          V.log(`⚠️ Prediction failed: ${e.message}`, "warn");
-        }
-        break;
-      }
-
       // ── COMPUTER VISION ──
       case "load_image_url": {
+        const url = String(inp.url ?? "").trim();
+        if (!/^(https?:\/\/|data:image\/)/i.test(url)) {
+          V.log("⚠️ That doesn't look like a picture link. Links start with https://", "warn");
+          break;
+        }
+        inp.url = url;
+        try {
+          await loadImageElement(url);
+        } catch (e) {
+          V.log(CANT_READ_PICTURE, "warn");
+          break;
+        }
         ctx.currentImage = inp.url;
-        ctx.currentImageLabel = "custom";
-        V.showImageWithFallback(inp.url, null, "Loaded image");
-        V.log(`🖼️ Image loaded from URL`, "info");
+        ctx.currentImageLabel = "your picture";
+        V.showImageFromDataURL(inp.url, "Your picture");
+        V.log("🖼️ Picture loaded from the link", "info");
         break;
       }
       case "load_sample_image": {
-        const emoji = SAMPLE_IMAGE_EMOJIS[inp.img];
-        const bgColors = {
-          "🐱 Cat": "#1a2a1a",
-          "🐶 Dog": "#1a1f2a",
-          "🚗 Car": "#1a1a2a",
-          "🌸 Flower": "#2a1a2a",
-          "🏠 House": "#2a1f1a",
-          "🦋 Butterfly": "#1a2a2a",
-        };
-        // Generate CORS-safe canvas image immediately (no network needed)
-        const dataUrl = makeEmojiImageDataURL(
-          emoji,
-          inp.img.replace(/^.+? /, ""),
-          bgColors[inp.img],
-        );
-        ctx.currentImage = dataUrl;
-        ctx.currentImageLabel = inp.img;
-        V.showImageFromDataURL(dataUrl, inp.img);
-        V.log(`📸 Loaded sample image: ${inp.img}`, "info");
+        const choice = inp.img === "🏠 House" ? "🍕 Pizza" : inp.img;
+        const name = String(choice || "").replace(/^\S+\s/, "");
+        const url = SAMPLE_IMAGES[choice];
+        try {
+          if (!url) throw new Error("unknown sample");
+          await loadImageElement(url);
+          ctx.currentImage = url;
+          V.showImageFromDataURL(url, `${choice} · photo from Wikimedia Commons`);
+          V.log(`📸 Loaded a photo of a ${name.toLowerCase()}`, "info");
+        } catch (e) {
+          // No internet: draw the emoji instead, so the rest of the program still runs
+          ctx.currentImage = makeEmojiImageDataURL(SAMPLE_IMAGE_EMOJIS[choice] || "🖼️", name, "#1a1a2a");
+          V.showImageFromDataURL(ctx.currentImage, choice);
+          V.log("ℹ️ Couldn't download the photo, so here's a drawing instead. The AI works best on real photos.", "info");
+        }
+        ctx.currentImageLabel = choice;
         break;
       }
       case "classify_image": {
         if (!ctx.currentImage) {
-          V.log("⚠️ Load an image first!", "warn");
+          V.log("⚠️ Load a picture first!", "warn");
           break;
         }
-        V.log(`🏷️ Classifying image with ${inp.model}...`, "info");
-        await sleep(600);
-        // Simulated MobileNet results for demo
-        const imgResults = {
-          "🐱 Cat": { label: "tabby cat", conf: 0.91 },
-          "🐶 Dog": { label: "Labrador retriever", conf: 0.87 },
-          "🚗 Car": { label: "sports car", conf: 0.83 },
-          "🌸 Flower": { label: "daisy", conf: 0.79 },
-          "🏠 House": { label: "house", conf: 0.72 },
-          "🦋 Butterfly": { label: "monarch butterfly", conf: 0.88 },
-        };
-        const result = Object.entries(SAMPLE_IMAGES).find(
-          ([k, v]) => v === ctx.currentImage,
-        );
-        const res = result
-          ? imgResults[result[0]]
-          : { label: "unknown object", conf: 0.61 };
-        ctx.lastPrediction = res.label;
-        ctx.lastPredConfidence = res.conf;
-        V.showPredictionCard(res.label, res.conf, {
-          [res.label]: res.conf,
-          other: 1 - res.conf,
-        });
+        const accurate = /accurate|EfficientNet/i.test(inp.model || "");
+        let model, img;
+        try {
+          model = await getMobileNet(accurate);
+        } catch (e) {
+          V.log("❌ Couldn't download the picture AI. Check your internet connection and try again.", "error");
+          break;
+        }
+        try {
+          img = await loadImageElement(ctx.currentImage);
+        } catch (e) {
+          V.log(CANT_READ_PICTURE, "warn");
+          break;
+        }
+        V.log(`🏷️ Asking MobileNet${accurate ? " (accurate)" : ""} what's in the picture...`, "info");
+        let guesses;
+        try {
+          guesses = await model.classify(img, 3);
+        } catch (e) {
+          V.log(CANT_READ_PICTURE, "warn");
+          break;
+        }
+        const nice = (g) => g.className.split(",")[0].trim();
+        const top = guesses[0];
+        const probs = Object.fromEntries(guesses.map((g) => [nice(g), g.probability]));
+        ctx.lastPrediction = nice(top);
+        ctx.lastPredConfidence = top.probability;
+        V.showPhotoPrediction(ctx.currentImage, nice(top), top.probability, probs);
         V.log(
-          `✅ Classified as: "${res.label}" (${Math.round(res.conf * 100)}% confident)`,
+          `✅ MobileNet thinks it's a ${nice(top)} (${Math.round(top.probability * 100)}% sure). Its next guesses: ${guesses.slice(1).map((g) => `${nice(g)} ${Math.round(g.probability * 100)}%`).join(", ")}`,
           "success",
         );
         G.trackStat("images_classified");
@@ -1947,36 +3145,36 @@ NB.EXECUTOR = (() => {
       }
       case "detect_objects": {
         if (!ctx.currentImage) {
-          V.log("⚠️ Load an image first!", "warn");
+          V.log("⚠️ Load a picture first!", "warn");
           break;
         }
-        V.log(`🔍 Running COCO-SSD object detection...`, "info");
-        await sleep(800);
-        // Smart simulated detections based on image label
-        const detMap = {
-          "🐱 Cat": [{ class: "cat", score: 0.94, bbox: [60, 30, 200, 180] }],
-          "🐶 Dog": [{ class: "dog", score: 0.91, bbox: [50, 20, 220, 200] }],
-          "🚗 Car": [{ class: "car", score: 0.87, bbox: [20, 80, 280, 140] }],
-          "🌸 Flower": [
-            { class: "flower", score: 0.83, bbox: [80, 40, 160, 160] },
-          ],
-          "🏠 House": [
-            { class: "house", score: 0.78, bbox: [30, 30, 260, 180] },
-            { class: "tree", score: 0.65, bbox: [240, 60, 70, 120] },
-          ],
-          "🦋 Butterfly": [
-            { class: "butterfly", score: 0.89, bbox: [90, 50, 140, 140] },
-          ],
-        };
-        const label = ctx.currentImageLabel || "custom";
-        const dets = detMap[label] || [
-          { class: "object", score: 0.72, bbox: [40, 40, 240, 160] },
-        ];
-        V.showDetectionOverlay(ctx.currentImage, dets, label);
-        V.log(
-          `✅ Found ${dets.length} object(s): ${dets.map((d) => d.class + " " + Math.round(d.score * 100) + "%").join(", ")}`,
-          "success",
-        );
+        let model, img;
+        try {
+          model = await getObjectFinder();
+        } catch (e) {
+          V.log("❌ Couldn't download the object finder. Check your internet connection and try again.", "error");
+          break;
+        }
+        try {
+          img = await loadImageElement(ctx.currentImage);
+        } catch (e) {
+          V.log(CANT_READ_PICTURE, "warn");
+          break;
+        }
+        V.log("🔍 Looking for objects in the picture...", "info");
+        let found;
+        try {
+          found = await model.detect(img);
+        } catch (e) {
+          V.log(CANT_READ_PICTURE, "warn");
+          break;
+        }
+        V.showDetectionOverlay(ctx.currentImage, found);
+        if (!found.length) {
+          V.log("🔍 It didn't find anything it knows. It only knows 80 everyday things, like people, cats, dogs, cars and pizza. Flowers and butterflies aren't on its list.", "info");
+        } else {
+          V.log(`✅ Found ${found.length} ${found.length === 1 ? "thing" : "things"}: ${found.map((d) => `${d.class} ${Math.round(d.score * 100)}%`).join(", ")}`, "success");
+        }
         break;
       }
       case "apply_filter": {
@@ -1993,13 +3191,31 @@ NB.EXECUTOR = (() => {
           "high contrast": "contrast(200%)",
         };
         const filter = filterMap[inp.filter] || "none";
-        V.showFilteredImage(
-          ctx.currentImage,
-          inp.filter,
-          filter,
-          ctx.currentImageLabel,
-        );
-        V.log(`🎨 Applied "${inp.filter}" filter to image`, "info");
+        let filtered = null;
+        try {
+          const img = await loadImageElement(ctx.currentImage);
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const c2 = canvas.getContext("2d");
+          c2.filter = filter;
+          if (c2.filter === filter || filter === "none") {
+            c2.drawImage(img, 0, 0);
+            filtered = canvas.toDataURL("image/jpeg", 0.92);
+          }
+        } catch (e) {
+          filtered = null;
+        }
+        if (filtered) {
+          // Keep the filtered pixels, so "classify" looks at the changed picture
+          ctx.currentImage = filtered;
+          V.showImageFromDataURL(filtered, `${ctx.currentImageLabel || "Picture"}, ${inp.filter} filter`);
+          const an = /^[aeiou]/i.test(inp.filter) ? "an" : "a";
+          V.log(`🎨 Applied ${an} ${inp.filter} filter. Try classifying it now: does the AI still know what it is?`, "info");
+        } else {
+          V.showFilteredImage(ctx.currentImage, inp.filter, filter, ctx.currentImageLabel);
+          V.log(`🎨 Showing a ${inp.filter} filter (this browser can only show it, so the AI still sees the original)`, "info");
+        }
         break;
       }
       case "show_image": {
@@ -2012,131 +3228,83 @@ NB.EXECUTOR = (() => {
       }
 
       // ── NLP ──
-      case "analyze_sentiment": {
-        await sleep(300);
-        const result = analyzeSentiment(inp.text);
-        V.showSentimentResult(inp.text, result.sentiment, result.score);
-        V.log(
-          `😊 Sentiment: ${result.sentiment} (${Math.round(result.score * 100)}% confidence)`,
-          "info",
-        );
-        G.trackStat("sentiments_analyzed");
+      case "analyze_sentiment":
+      case "tokenize_text":
+      case "classify_spam":
+      case "word_frequency":
+      case "encode_text":
+        if (!String(inp.text ?? "").trim()) {
+          V.log("⚠️ The text box is empty. Type some words in it first.", "warn");
+          break;
+        }
+        await runWordBlock(id, inp);
         break;
-      }
-      case "tokenize_text": {
-        const tokens = inp.text.trim().split(/\s+/).filter(Boolean);
-        V.showTokens(tokens);
-        V.log(
-          `✂️ Tokenized into ${tokens.length} words: [${tokens.slice(0, 5).join(", ")}${tokens.length > 5 ? "..." : ""}]`,
-          "info",
-        );
-        break;
-      }
-      case "classify_spam": {
-        await sleep(200);
-        const result = classifySpam(inp.text);
-        const label = result.isSpam ? "🚨 SPAM" : "✅ NOT SPAM";
-        const color = result.isSpam ? "#EF4444" : "#10B981";
-        V.showVisualization(
-          `<div class="spam-card"><div class="spam-result" style="color:${color};font-size:2rem;font-weight:900">${label}</div><div class="spam-confidence">Confidence: ${Math.round(result.confidence * 100)}%</div><div class="spam-text">"${inp.text.slice(0, 80)}"</div></div>`,
-        );
-        V.log(
-          `📧 Spam classification: ${result.isSpam ? "SPAM" : "NOT SPAM"} (${Math.round(result.confidence * 100)}%)`,
-          result.isSpam ? "warn" : "success",
-        );
-        break;
-      }
-      case "word_frequency": {
-        const words = inp.text
-          .toLowerCase()
-          .replace(/[^a-z\s]/g, "")
-          .split(/\s+/)
-          .filter(Boolean);
-        const freq = {};
-        words.forEach((w) => (freq[w] = (freq[w] || 0) + 1));
-        V.showWordFrequency(freq);
-        V.log(
-          `📊 Word frequency chart: ${Object.keys(freq).length} unique words`,
-          "info",
-        );
-        break;
-      }
-      case "encode_text": {
-        const codes = [...inp.text].map((c) => c.charCodeAt(0));
-        V.showVisualization(
-          `<div class="encode-display"><div class="enc-title">🔢 "${inp.text}" as numbers</div><div class="enc-pairs">${[...inp.text].map((c, i) => `<div class="enc-pair"><span class="enc-char">'${c}'</span><span class="enc-arrow">→</span><span class="enc-code">${codes[i]}</span></div>`).join("")}</div></div>`,
-        );
-        V.log(`🔢 Encoded "${inp.text}": [${codes.join(", ")}]`, "info");
-        break;
-      }
-
       // ── REINFORCEMENT LEARNING ──
       case "create_agent": {
-        ctx.agents[inp.agent] = {
+        const name = cleanName(inp.agent, "myRobot");
+        ctx.agents[name] = {
           type: "gridworld",
           agent: null,
           env: "Grid World 4×4",
         };
-        V.log(`🤖 Created RL agent "${inp.agent}"`, "success");
+        ctx.robotOrder = (ctx.robotOrder || []).filter((n) => n !== name).concat(name);
+        V.log(`🤖 Created a robot named "${name}"`, "success");
         break;
       }
       case "set_env": {
-        const agentObj = ctx.agents[inp.agent || Object.keys(ctx.agents)[0]];
-        if (!agentObj) {
-          V.log("⚠️ Create an agent first!", "warn");
+        const found = findRobot(ctx, null);
+        if (!found) {
+          V.log('⚠️ Create a robot first! Put "create robot named" above this block.', "warn");
           break;
         }
+        const agentObj = found.robot;
         agentObj.env = inp.env;
-        V.log(`🌍 Set environment to "${inp.env}"`, "info");
-        const size = inp.env.includes("4") ? 4 : inp.env.includes("6") ? 6 : 4;
+        V.log(`🌍 "${found.name}" will explore: ${inp.env}`, "info");
+        // Draw the same walls and goal the robot will practice in
+        const world = new GridWorldAgent(String(inp.env).includes("6") ? 6 : 4);
         V.showRLGrid(
-          size,
-          [0, 0],
-          [size - 1, size - 1],
-          [
-            [1, 1],
-            [1, 2],
-          ],
+          world.gridSize,
+          world.startPos,
+          world.goalPos,
+          world.walls.map((w) => w[0] * world.gridSize + w[1]),
           [],
         );
         break;
       }
       case "set_reward": {
-        const agentObj = ctx.agents[inp.agent || Object.keys(ctx.agents)[0]];
-        if (!agentObj) {
-          V.log("⚠️ Create an agent first!", "warn");
+        const found = findRobot(ctx, inp.agent);
+        if (!found) {
+          V.log('⚠️ Create a robot first! Put "create robot named" above this block.', "warn");
           break;
         }
+        const agentObj = found.robot;
         // "hits wall" and "falls off" both mean bumping into the edge of the world
         const key = { "reaches goal": "goal", "hits wall": "wall", "falls off": "wall", "takes a step": "step" }[inp.event];
         if (key) {
           agentObj.rewards = { ...(agentObj.rewards || {}), [key]: +inp.reward || 0 };
         }
-        V.log(`🎁 ${inp.agent || "The agent"} now gets ${inp.reward} points when it ${inp.event}`, "info");
+        V.log(`🎁 "${found.name}" now gets ${+inp.reward || 0} points when it ${inp.event}`, "info");
         break;
       }
       case "train_agent": {
-        const agentObj = ctx.agents[inp.agent || Object.keys(ctx.agents)[0]];
-        if (!agentObj) {
-          V.log("⚠️ Create an agent first!", "warn");
+        const found = findRobot(ctx, inp.agent);
+        if (!found) {
+          V.log('⚠️ Create a robot first! Put "create robot named" above this block.', "warn");
           break;
         }
+        const agentObj = found.robot;
         const size = agentObj.env?.includes("6") ? 6 : 4;
+        const rounds = Math.max(10, Math.min(2000, Math.round(+inp.episodes) || 200));
         const agent = new GridWorldAgent(size, agentObj.rewards);
-        V.log(
-          `🏃 Training "${inp.agent || "agent"}" for ${inp.episodes} episodes...`,
-          "info",
-        );
+        V.log(`🏃 "${found.name}" is practicing ${rounds} rounds...`, "info");
         await sleep(200);
 
-        // Simulate training in chunks to not block UI
-        const rewards = agent.train(+inp.episodes, null);
+        const rewards = agent.train(rounds, null);
         agentObj.agent = agent;
-        const avgReward = (
-          rewards.slice(-20).reduce((a, b) => a + b, 0) / 20
-        ).toFixed(2);
+        const last = rewards.slice(-20);
+        const avgReward = (last.reduce((a, b) => a + b, 0) / last.length).toFixed(1);
         V.log(
-          `✅ RL training complete! Avg reward (last 20 eps): ${avgReward}`,
+          `✅ Practice done! In its last ${last.length} rounds, it scored ${avgReward} points on average`,
           "success",
         );
 
@@ -2144,18 +3312,23 @@ NB.EXECUTOR = (() => {
         const stride = Math.max(1, Math.floor(rewards.length / 20));
         const plotRewards = rewards.filter((_, i) => i % stride === 0);
         V.showBarChart(
-          plotRewards.map((_, i) => `Ep ${i * stride + 1}`),
+          plotRewards.map((_, i) => `Round ${i * stride + 1}`),
           plotRewards,
-          "Reward per Episode",
+          "Points per round",
         );
         G.trackStat("agents_trained");
         G.awardXP(35, "RL agent trained");
         break;
       }
       case "visualize_agent": {
-        const agentObj = ctx.agents[inp.agent || Object.keys(ctx.agents)[0]];
-        if (!agentObj?.agent) {
-          V.log("⚠️ Train an agent first!", "warn");
+        const found = findRobot(ctx, inp.agent);
+        if (!found) {
+          V.log('⚠️ Create a robot first! Put "create robot named" above this block.', "warn");
+          break;
+        }
+        const agentObj = found.robot;
+        if (!agentObj.agent) {
+          V.log(`⚠️ Let "${found.name}" practice first, then watch it.`, "warn");
           break;
         }
         const path = agentObj.agent.getBestPath();
@@ -2167,9 +3340,13 @@ NB.EXECUTOR = (() => {
           agentObj.agent.walls.map((w) => w[0] * size + w[1]),
           path,
         );
+        const end = path[path.length - 1];
+        const reached = end[0] === agentObj.agent.goalPos[0] && end[1] === agentObj.agent.goalPos[1];
         V.log(
-          `🎬 Showing trained agent path (${path.length} steps to goal)`,
-          "success",
+          reached
+            ? `🎬 Watch "${found.name}" reach the goal in ${path.length - 1} steps!`
+            : `🎬 "${found.name}" gets stuck after ${path.length - 1} steps. Let it practice more rounds, or check its points.`,
+          reached ? "success" : "info",
         );
 
         // Animate agent moving along path
@@ -2190,16 +3367,18 @@ NB.EXECUTOR = (() => {
       // ── CONTROL ──
       case "when_run":
         break; // hat block, no action
-      case "wait":
-        await sleep(Math.round(+inp.secs * 1000));
+      case "wait": {
+        // In small steps, so Stop doesn't have to wait for it
+        const until = Date.now() + Math.round(+inp.secs * 1000);
+        while (Date.now() < until && !ctx.stopped) await sleep(Math.min(100, until - Date.now()));
         break;
+      }
       case "set_var":
         ctx.variables[inp.name] = inp.value;
         V.log(`📦 ${inp.name} = ${inp.value}`, "info");
         break;
       case "print":
         V.log(`📋 ${inp.msg}`, "info");
-        V.showMessage(inp.msg);
         break;
       case "stop_all":
         ctx.stopped = true;
@@ -2208,67 +3387,90 @@ NB.EXECUTOR = (() => {
 
       // ── OUTPUT ──
       case "say":
-        V.showMessage(inp.msg);
+        V.showSay(inp.msg);
         V.log(`💬 "${inp.msg}"`, "info");
         break;
       case "show_bar_chart": {
-        if (inp.data === "class distribution") {
+        const OLD_NAMES = {
+          "class distribution": "how many of each kind",
+          "feature means": "average of each column",
+          "accuracy history": "test scores of my models",
+        };
+        const choice = OLD_NAMES[inp.data] || inp.data;
+        if (!ctx.dataset && choice !== "test scores of my models") {
+          V.log("⚠️ Load a dataset first!", "warn");
+          break;
+        }
+        if (choice === "how many of each kind") {
           V.showClassDistribution(ctx.dataset);
+          V.log(`📊 Bar chart: how many rows have each answer (${ctx.dataset.headers[ctx.dataset.headers.length - 1]})`, "info");
           break;
         }
-        if (inp.data === "accuracy history") {
-          const accs = Object.entries(ctx.models).map(([n, m]) => {
-            const rows = ctx.testData || ctx.dataset?.data;
-            if (!rows || !m.clf) return [n, 0];
-            try {
-              return [n, computeAccuracy(m.clf, rows) * 100];
-            } catch (e) {
-              return [n, 0];
-            }
-          });
-          if (accs.length)
-            V.showBarChart(
-              accs.map((a) => a[0]),
-              accs.map((a) => Math.round(a[1])),
-              "Model Accuracies (%)",
-            );
+        if (choice === "average of each column" && ctx.dataset.image) {
+          V.log('⚠️ This dataset is pictures, so a chart of 256 pixel columns wouldn\'t tell you much. Use "show the data" to look at the pictures instead.', "warn");
           break;
         }
-        if (inp.data === "feature means" && ctx.dataset) {
+        if (choice === "average of each column") {
           const numCols = ctx.dataset.headers.length - 1;
           const means = Array.from({ length: numCols }, (_, c) => {
-            const vals = ctx.dataset.data
-              .map((r) => +r[c])
-              .filter((v) => !isNaN(v));
-            return vals.reduce((a, b) => a + b, 0) / vals.length;
+            const vals = ctx.dataset.data.map((r) => +r[c]).filter((v) => !isNaN(v));
+            return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
           });
-          V.showBarChart(
-            ctx.dataset.headers.slice(0, numCols),
-            means,
-            "Feature Means",
-          );
+          V.showBarChart(ctx.dataset.headers.slice(0, numCols), means, "Average of each column");
+          V.log("📊 Bar chart: the average of each column", "info");
           break;
         }
-        V.showBarChart(["A", "B", "C", "D"], [42, 68, 35, 91], inp.data);
+        if (choice === "test scores of my models") {
+          const rows = ctx.testData || ctx.dataset?.data;
+          // Only models that practiced on the data that's loaded now
+          const fitsData = (m) => !m.trainedOn || !ctx.dataset ||
+            (m.trainedOn.name === ctx.dataset.name && m.trainedOn.columns === ctx.dataset.headers.join("|"));
+          const scored = Object.entries(ctx.models).filter(
+            ([, m]) => modelKind(m) === "answer" && isTrained(m) && fitsData(m),
+          );
+          if (!rows || !scored.length) {
+            const elsewhere = Object.values(ctx.models).some((m) => modelKind(m) === "answer" && isTrained(m));
+            V.log(elsewhere
+              ? "⚠️ Your models learned from a different dataset. Train them again on this data first."
+              : "⚠️ Train at least one model that picks a kind (like KNN) first.", "warn");
+            break;
+          }
+          V.showBarChart(
+            scored.map(([n]) => n),
+            scored.map(([, m]) => Math.round(computeAccuracy(asPredictor(m), rows) * 100)),
+            "Test scores (%)",
+          );
+          V.log(`📊 Showing the test scores of ${scored.length === 1 ? "your model" : `your ${scored.length} models`}`, "info");
+          break;
+        }
+        V.log("⚠️ Pick one of the chart options in the block.", "warn");
         break;
       }
       case "show_scatter": {
-        const kmeansModel = Object.values(ctx.models).find(
-          (m) => m.type === "kmeans" && m.clf?.labels?.length,
-        );
-        if (kmeansModel) {
-          const rows = kmeansModel.trainData || ctx.dataset?.data;
-          V.showClusterPlot(
-            rows,
-            kmeansModel.clf.labels,
-            kmeansModel.clf.centroids,
-            +inp.x,
-            +inp.y,
-            ctx.dataset?.headers,
-          );
-        } else {
-          V.showScatterPlot(ctx.dataset, +inp.x, +inp.y);
+        if (!ctx.dataset) {
+          V.log("⚠️ Load a dataset first!", "warn");
+          break;
         }
+        if (ctx.dataset.image) {
+          V.log('⚠️ This dataset is pictures, so a chart of 256 pixel columns wouldn\'t tell you much. Use "show the data" to look at the pictures instead.', "warn");
+          break;
+        }
+        // After K-Means has found groups, color the dots by group
+        const kmeansModel = Object.values(ctx.models).find(
+          (m) => m.type === "kmeans" && m.clf?.labels?.length && m.trainedOn?.name === ctx.dataset.name,
+        );
+        const rows = kmeansModel ? kmeansModel.trainData : ctx.dataset.data;
+        const allCols = ctx.dataset.headers.map((_, i) => i);
+        const allowed = kmeansModel ? kmeansModel.clf.centroids[0].map((_, i) => i) : allCols;
+        const sx = chartColumn(ctx, rows, inp.x, allowed);
+        const sy = sx == null ? null : chartColumn(ctx, rows, inp.y, allowed);
+        if (sx == null || sy == null) break;
+        if (kmeansModel) {
+          V.showClusterPlot(rows, kmeansModel.clf.labels, kmeansModel.clf.centroids, sx, sy, ctx.dataset.headers);
+        } else {
+          V.showScatterPlot(ctx.dataset, sx, sy);
+        }
+        V.log(`🔵 Scatter plot of ${ctx.dataset.headers[sx]} and ${ctx.dataset.headers[sy]}`, "info");
         break;
       }
       case "show_result_card":
@@ -2278,7 +3480,7 @@ NB.EXECUTOR = (() => {
             ctx.lastPredConfidence,
           );
         } else {
-          V.showMessage("⚠️ No prediction yet! Run a predict block first.");
+          V.log('⚠️ There\'s no prediction to show yet. Put a "predict with" or "classify image" block above this one.', "warn");
         }
         break;
       case "clear_stage":
@@ -2315,7 +3517,8 @@ NB.EXECUTOR = (() => {
         V.log(`⚠️ Block "${id}" not implemented yet`, "warn");
     }
 
-    G.onBlockUsed(id, block.inputs);
+    // A block that warned couldn't do its job, so its mission step stays open
+    if (V.problems() === problemsBefore) G.onBlockUsed(id, block.inputs);
   }
 
   function showVisualization_img(src, filterName, cssFilter) {
@@ -2331,18 +3534,32 @@ NB.EXECUTOR = (() => {
       if (ctx.stopped) break;
 
       if (block.defId === "repeat") {
-        const times = +block.inputs.times || 1;
+        const { times } = readNumbers(block);
         for (let i = 0; i < times && !ctx.stopped; i++) {
           if (block.body) await executeStack(block.body, ctx, speed);
         }
+      } else if (block.defId === "neural_network" && ctx.buildingNetwork) {
+        V.log('⚠️ A neural network can\'t go inside another one. Put layer blocks inside instead.', "warn");
+      } else if (block.defId === "neural_network") {
+        // Make the network, then let each layer block inside add its layer
+        await executeBlock(block, ctx, speed);
+        if (block.body && ctx.buildingNetwork) await executeStack(block.body, ctx, speed);
+        const built = ctx.buildingNetwork;
+        ctx.buildingNetwork = null;
+        if (built) {
+          V.log(`✅ "${cleanName(block.inputs.model, "myNN")}" is ready: ${built.net.describe() || "no layers yet"}. Train it next!`, "success");
+        }
       } else if (block.defId === "if_accuracy") {
-        const threshold = +block.inputs.threshold || 80;
-        if ((ctx.lastAccuracy || 0) * 100 >= threshold) {
+        const { threshold } = readNumbers(block);
+        const score = Math.round((ctx.lastAccuracy || 0) * 100);
+        if (ctx.lastAccuracy == null) {
+          V.log('ℹ️ There\'s no test score yet, so the blocks inside "if" were skipped. Put a "test" block above it.', "info");
+        } else if (score > threshold) {
           if (block.body) await executeStack(block.body, ctx, speed);
         } else {
           V.log(
-            `⚠️ Accuracy condition not met (need >${threshold}%, got ${Math.round((ctx.lastAccuracy || 0) * 100)}%)`,
-            "warn",
+            `ℹ️ The test score was ${score}%, not above ${threshold}%, so the blocks inside "if" were skipped.`,
+            "info",
           );
         }
       } else {
@@ -2355,7 +3572,10 @@ NB.EXECUTOR = (() => {
   let runCtx = null;
 
   async function run(stacks, speed) {
-    runCtx = createContext();
+    // Each run keeps its own context. If Stop is pressed and Run again
+    // before the old run winds down, the old one can't touch the new one.
+    const ctx = createContext();
+    runCtx = ctx;
     V.clearConsole();
     V.log("🚀 Program started!", "success");
     G.trackStat("run_count");
@@ -2370,8 +3590,8 @@ NB.EXECUTOR = (() => {
     let failed = false;
     try {
       for (const stack of toRun) {
-        if (runCtx.stopped) break;
-        await executeStack(stack, runCtx, speed);
+        if (ctx.stopped) break;
+        await executeStack(stack, ctx, speed);
       }
     } catch (err) {
       failed = true;
@@ -2379,21 +3599,27 @@ NB.EXECUTOR = (() => {
       V.log(`❌ Something went wrong: ${err?.message || err}`, "error");
     }
 
+    ctx.finished = true;
+    // A stopped run that a newer one replaced ends quietly
+    if (runCtx !== ctx) return;
     document
       .querySelectorAll(".workspace-block")
       .forEach((el) => el.classList.remove("executing"));
     // "Speed Runner" badge: a model trained and quizzed in fewer than 5 blocks
-    if (!runCtx.stopped && !failed && runCtx.lastAccuracy != null && runCtx.blocksRun < 5) {
+    if (!ctx.stopped && !failed && ctx.lastAccuracy != null && ctx.blocksRun < 5) {
       G.trackStat("quick_pipeline");
     }
-    if (!runCtx.stopped && !failed) {
+    if (!ctx.stopped && !failed) {
       V.log("✅ Program finished!", "success");
     }
     NB.EVENTS.emit("run_complete");
   }
 
   function stop() {
-    if (runCtx) runCtx.stopped = true;
+    if (runCtx && !runCtx.stopped && !runCtx.finished) {
+      runCtx.stopped = true;
+      V.log("⛔ Stopped.", "info");
+    }
     document
       .querySelectorAll(".workspace-block")
       .forEach((el) => el.classList.remove("executing"));

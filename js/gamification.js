@@ -16,12 +16,12 @@ NB.GAMIFICATION = (() => {
   const BADGES = [
     { id: 'starter',     icon: '🌱', name: 'First Steps',       desc: 'Run your first program!',               trigger: 'run_count',    threshold: 1   },
     { id: 'data_wrangler',icon: '🗄️', name: 'Data Wrangler',    desc: 'Load 3 different datasets',             trigger: 'datasets_loaded', threshold: 3 },
-    { id: 'ml_wizard',   icon: '🤖', name: 'ML Wizard',         desc: 'Train your first ML model',             trigger: 'models_trained', threshold: 1  },
+    { id: 'ml_wizard',   icon: '🤖', name: 'ML Wizard',         desc: 'Train your first model',                trigger: 'models_trained', threshold: 1  },
     { id: 'accuracy_ace',icon: '🎯', name: 'Accuracy Ace',      desc: 'Get 90% or more right with any model',    trigger: 'best_accuracy',  threshold: 90 },
     { id: 'neural_arch', icon: '🧠', name: 'Neural Architect',  desc: 'Build and train a neural network',      trigger: 'nn_trained',   threshold: 1   },
-    { id: 'vision_master',icon: '👁️',name: 'Vision Master',    desc: 'Classify your first image',             trigger: 'images_classified', threshold: 1},
-    { id: 'nlp_lord',    icon: '💬', name: 'Language Lord',     desc: 'Analyze the sentiment of 5 texts',      trigger: 'sentiments_analyzed', threshold: 5},
-    { id: 'rl_explorer', icon: '🎮', name: 'RL Explorer',       desc: 'Train your first RL agent',             trigger: 'agents_trained', threshold: 1  },
+    { id: 'vision_master',icon: '👁️',name: 'Vision Master',    desc: 'Ask the picture AI about a photo',      trigger: 'images_classified', threshold: 1},
+    { id: 'nlp_lord',    icon: '💬', name: 'Language Lord',     desc: 'Check if 5 sentences sound happy or sad', trigger: 'sentiments_analyzed', threshold: 5},
+    { id: 'rl_explorer', icon: '🎮', name: 'RL Explorer',       desc: 'Teach your first robot',                trigger: 'agents_trained', threshold: 1  },
     { id: 'block_master',icon: '🧩', name: 'Block Master',      desc: 'Use 50 total blocks',                   trigger: 'blocks_used',  threshold: 50  },
     { id: 'speedrunner', icon: '⚡', name: 'Speed Runner',      desc: 'Train and test a model using fewer than 5 blocks', trigger: 'quick_pipeline', threshold: 1},
     { id: 'level_5',     icon: '⭐', name: 'Rising Star',       desc: 'Reach Level 5',                         trigger: 'level',        threshold: 5   },
@@ -49,14 +49,14 @@ NB.GAMIFICATION = (() => {
       name: 'My First Model',
       icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.75 4.5H12.75V1.5C12.75 1.30109 12.671 1.11032 12.5303 0.96967C12.3897 0.829018 12.1989 0.75 12 0.75C11.8011 0.75 11.6103 0.829018 11.4697 0.96967C11.329 1.11032 11.25 1.30109 11.25 1.5V4.5H5.25C4.45435 4.5 3.69129 4.81607 3.12868 5.37868C2.56607 5.94129 2.25 6.70435 2.25 7.5V18C2.25 18.7956 2.56607 19.5587 3.12868 20.1213C3.69129 20.6839 4.45435 21 5.25 21H18.75C19.5456 21 20.3087 20.6839 20.8713 20.1213C21.4339 19.5587 21.75 18.7956 21.75 18V7.5C21.75 6.70435 21.4339 5.94129 20.8713 5.37868C20.3087 4.81607 19.5456 4.5 18.75 4.5ZM20.25 18C20.25 18.3978 20.092 18.7794 19.8107 19.0607C19.5294 19.342 19.1478 19.5 18.75 19.5H5.25C4.85218 19.5 4.47064 19.342 4.18934 19.0607C3.90804 18.7794 3.75 18.3978 3.75 18V7.5C3.75 7.10218 3.90804 6.72064 4.18934 6.43934C4.47064 6.15804 4.85218 6 5.25 6H18.75C19.1478 6 19.5294 6.15804 19.8107 6.43934C20.092 6.72064 20.25 7.10218 20.25 7.5V18ZM15.375 12.75H8.625C7.92881 12.75 7.26113 13.0266 6.76884 13.5188C6.27656 14.0111 6 14.6788 6 15.375C6 16.0712 6.27656 16.7389 6.76884 17.2312C7.26113 17.7234 7.92881 18 8.625 18H15.375C16.0712 18 16.7389 17.7234 17.2312 17.2312C17.7234 16.7389 18 16.0712 18 15.375C18 14.6788 17.7234 14.0111 17.2312 13.5188C16.7389 13.0266 16.0712 12.75 15.375 12.75ZM13.125 14.25V16.5H10.875V14.25H13.125ZM7.5 15.375C7.5 15.0766 7.61853 14.7905 7.8295 14.5795C8.04048 14.3685 8.32663 14.25 8.625 14.25H9.375V16.5H8.625C8.32663 16.5 8.04048 16.3815 7.8295 16.1705C7.61853 15.9595 7.5 15.6734 7.5 15.375ZM15.375 16.5H14.625V14.25H15.375C15.6734 14.25 15.9595 14.3685 16.1705 14.5795C16.3815 14.7905 16.5 15.0766 16.5 15.375C16.5 15.6734 16.3815 15.9595 16.1705 16.1705C15.9595 16.3815 15.6734 16.5 15.375 16.5ZM6.75 10.125C6.75 9.9025 6.81598 9.68499 6.9396 9.49998C7.06321 9.31498 7.23891 9.17078 7.44448 9.08564C7.65005 9.00049 7.87625 8.97821 8.09448 9.02162C8.31271 9.06502 8.51316 9.17217 8.6705 9.3295C8.82783 9.48684 8.93498 9.68729 8.97838 9.90552C9.02179 10.1238 8.99951 10.35 8.91436 10.5555C8.82922 10.7611 8.68502 10.9368 8.50002 11.0604C8.31501 11.184 8.0975 11.25 7.875 11.25C7.57663 11.25 7.29048 11.1315 7.0795 10.9205C6.86853 10.7095 6.75 10.4234 6.75 10.125ZM15 10.125C15 9.9025 15.066 9.68499 15.1896 9.49998C15.3132 9.31498 15.4889 9.17078 15.6945 9.08564C15.9 9.00049 16.1262 8.97821 16.3445 9.02162C16.5627 9.06502 16.7632 9.17217 16.9205 9.3295C17.0778 9.48684 17.185 9.68729 17.2284 9.90552C17.2718 10.1238 17.2495 10.35 17.1644 10.5555C17.0792 10.7611 16.935 10.9368 16.75 11.0604C16.565 11.184 16.3475 11.25 16.125 11.25C15.8266 11.25 15.5405 11.1315 15.3295 10.9205C15.1185 10.7095 15 10.4234 15 10.125Z" fill="currentColor"/></svg>`,
       description: 'Teach the computer to tell three kinds of flowers apart by comparing each one to its closest neighbors.',
-      analogy: 'When you get a new toy, you put it in the bin with the toys it looks most like. KNN categorizes a new flower the same way: it finds the flowers it looks most like and puts it with them.',
+      analogy: 'When you get a new toy, you organize it into the bin with the toys it looks most like. KNN categorizes a new flower the same way: it finds the flowers it looks most like and puts it with them.',
       xpReward: 100,
       steps: [
         { desc: 'Load the Iris Flowers dataset',        blockId: 'load_dataset',  match: { dataset: 'Iris Flowers' }, done: false },
-        { desc: 'Split it into practice data and quiz data', blockId: 'split_data',    done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data',    done: false },
         { desc: 'Create a KNN model',                   blockId: 'create_knn',    done: false },
         { desc: 'Train it on the practice data',        blockId: 'train_model',   done: false },
-        { desc: 'Quiz it: show how many it gets right', blockId: 'show_accuracy', done: false },
+        { desc: 'Test it: see how many it gets right', blockId: 'show_accuracy', done: false },
       ]
     },
     {
@@ -69,10 +69,10 @@ NB.GAMIFICATION = (() => {
       xpReward: 120,
       steps: [
         { desc: 'Load the Titanic Survival dataset',    blockId: 'load_dataset',        match: { dataset: 'Titanic Survival' }, done: false },
-        { desc: 'Split data into training & test sets', blockId: 'split_data',          done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data',     done: false },
         { desc: 'Create a logistic regression model',   blockId: 'create_logistic_reg', done: false },
         { desc: 'Train it on the practice data',        blockId: 'train_model',         done: false },
-        { desc: 'Quiz it: show how many it gets right', blockId: 'show_accuracy',       done: false },
+        { desc: 'Test it: see how many it gets right', blockId: 'show_accuracy',       done: false },
       ]
     },
     {
@@ -96,17 +96,17 @@ NB.GAMIFICATION = (() => {
       section: 'Neural networks',
       name: 'Your First Neural Network',
       icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 18V5.00001M12 5.00001C12 4.53984 12.1058 4.08582 12.3093 3.6731C12.5129 3.26037 12.8086 2.9 13.1737 2.61986C13.5387 2.33971 13.9634 2.14731 14.4147 2.05753C14.866 1.96775 15.332 1.983 15.7765 2.1021C16.221 2.22121 16.6321 2.44097 16.9781 2.74439C17.324 3.04781 17.5956 3.42675 17.7717 3.8519C17.9478 4.27705 18.0237 4.73702 17.9936 5.1962C17.9635 5.65539 17.8281 6.1015 17.598 6.50001M12 5.00001C12 4.53984 11.8942 4.08582 11.6907 3.6731C11.4871 3.26037 11.1914 2.9 10.8263 2.61986C10.4613 2.33971 10.0366 2.14731 9.5853 2.05753C9.13396 1.96775 8.66803 1.983 8.22353 2.1021C7.77904 2.22121 7.3679 2.44097 7.02193 2.74439C6.67596 3.04781 6.40442 3.42675 6.22833 3.8519C6.05224 4.27705 5.97632 4.73702 6.00643 5.1962C6.03655 5.65539 6.17189 6.1015 6.402 6.50001M15 13C14.1348 12.7471 13.3748 12.2206 12.834 11.4995C12.2932 10.7784 12.0005 9.90142 12 9.00001C11.9995 9.90142 11.7068 10.7784 11.166 11.4995C10.6252 12.2206 9.8652 12.7471 9 13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.997 5.125C18.5848 5.27614 19.1305 5.55905 19.5928 5.95231C20.0551 6.34557 20.4218 6.83887 20.6652 7.39485C20.9086 7.95082 21.0223 8.55489 20.9976 9.16131C20.973 9.76773 20.8107 10.3606 20.523 10.895" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 18C18.8805 18 19.7364 17.7094 20.4349 17.1734C21.1335 16.6373 21.6356 15.8858 21.8635 15.0353C22.0914 14.1848 22.0323 13.2829 21.6954 12.4694C21.3585 11.6559 20.7625 10.9763 20 10.536" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.967 17.483C20.0371 18.0252 19.9953 18.5761 19.8441 19.1015C19.693 19.627 19.4357 20.1158 19.0882 20.538C18.7407 20.9601 18.3104 21.3065 17.8238 21.5558C17.3372 21.8051 16.8046 21.9519 16.259 21.9873C15.7134 22.0227 15.1664 21.9459 14.6516 21.7616C14.1369 21.5773 13.6654 21.2894 13.2662 20.9158C12.8671 20.5421 12.5488 20.0906 12.331 19.5891C12.1132 19.0876 12.0006 18.5467 12 18C11.9994 18.5467 11.8867 19.0876 11.669 19.5891C11.4512 20.0906 11.1329 20.5421 10.7338 20.9158C10.3346 21.2894 9.86313 21.5773 9.34838 21.7616C8.83364 21.9459 8.28657 22.0227 7.74097 21.9873C7.19537 21.9519 6.66283 21.8051 6.17622 21.5558C5.68961 21.3065 5.25927 20.9601 4.91178 20.538C4.56429 20.1158 4.30703 19.627 4.15589 19.1015C4.00474 18.5761 3.96291 18.0252 4.033 17.483" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.00001 18C5.1195 18 4.26361 17.7094 3.56507 17.1734C2.86653 16.6373 2.36438 15.8858 2.13648 15.0353C1.90859 14.1848 1.96769 13.2829 2.30462 12.4694C2.64156 11.6559 3.23749 10.9763 4.00001 10.536" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.00299 5.125C5.41519 5.27614 4.86949 5.55905 4.40722 5.95231C3.94495 6.34557 3.57823 6.83887 3.33483 7.39485C3.09144 7.95082 2.97775 8.55489 3.00238 9.16131C3.02701 9.76773 3.18931 10.3606 3.47699 10.895" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-      description: 'Stack layers of tiny math units into a neural network and watch it learn.',
+      description: 'Build a neural network one layer at a time, then train it to tell the flowers apart.',
       analogy: 'It\'s like a team passing a note down a line. Each person adds what they notice, and the last person makes the final guess. Training teaches every person what to look for.',
       xpReward: 200,
       steps: [
-        { desc: 'Load a dataset',                       blockId: 'load_dataset',    done: false },
-        { desc: 'Put every column on the same 0 to 1 scale', blockId: 'normalize_data', done: false },
-        { desc: 'Create a neural network',              blockId: 'create_nn',       done: false },
-        { desc: 'Add a layer of neurons (Dense)',       blockId: 'add_dense_layer', done: false },
-        { desc: 'Compile it so it knows how to learn',  blockId: 'compile_nn',      done: false },
-        { desc: 'Train it',                             blockId: 'train_nn',        done: false },
-        { desc: 'Plot how its mistakes shrank',         blockId: 'plot_history',    done: false },
+        { desc: 'Load the Iris Flowers dataset',        blockId: 'load_dataset',   match: { dataset: 'Iris Flowers' }, done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data', done: false },
+        { desc: 'Add a neural network block',           blockId: 'neural_network', done: false },
+        { desc: 'Put a linear layer inside it',         blockId: 'linear_layer',   done: false },
+        { desc: 'Add a ReLU under the linear layer',    blockId: 'relu_layer',     done: false },
+        { desc: 'Train it',                             blockId: 'train_model',    done: false },
+        { desc: 'Test it: see how many it gets right',  blockId: 'show_accuracy',  done: false },
       ]
     },
     {
@@ -164,7 +164,7 @@ NB.GAMIFICATION = (() => {
       steps: [
         { desc: 'Load the Iris Flowers dataset',          blockId: 'load_dataset',  match: { dataset: 'Iris Flowers' }, done: false },
         { desc: 'Show a preview of the rows',             blockId: 'show_dataset',  done: false },
-        { desc: 'Count the flowers of each kind with a bar chart', blockId: 'show_bar_chart', match: { data: 'class distribution' }, done: false },
+        { desc: 'Count the flowers of each kind with a bar chart', blockId: 'show_bar_chart', match: { data: 'how many of each kind' }, done: false },
         { desc: 'Plot two columns against each other',    blockId: 'show_scatter',  done: false },
         { desc: 'Show which columns move together',       blockId: 'show_correlation_heatmap', done: false },
       ]
@@ -178,7 +178,7 @@ NB.GAMIFICATION = (() => {
       xpReward: 120,
       steps: [
         { desc: 'Load the House Prices dataset',          blockId: 'load_dataset',      match: { dataset: 'House Prices' }, done: false },
-        { desc: 'Split it into practice data and quiz data', blockId: 'split_data',     done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data',     done: false },
         { desc: 'Create a linear regression model',       blockId: 'create_linear_reg', done: false },
         { desc: 'Train it on the practice data',          blockId: 'train_model',       done: false },
         { desc: 'Show the regression line',               blockId: 'show_regression_line', done: false },
@@ -193,7 +193,7 @@ NB.GAMIFICATION = (() => {
       xpReward: 120,
       steps: [
         { desc: 'Load the Titanic Survival dataset',      blockId: 'load_dataset',         match: { dataset: 'Titanic Survival' }, done: false },
-        { desc: 'Split it into practice data and quiz data', blockId: 'split_data',        done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data',        done: false },
         { desc: 'Create a decision tree',                 blockId: 'create_decision_tree', done: false },
         { desc: 'Train it on the practice data',          blockId: 'train_model',          done: false },
         { desc: 'See which ones it gets mixed up (confusion matrix)', blockId: 'show_confusion_matrix', done: false },
@@ -208,7 +208,7 @@ NB.GAMIFICATION = (() => {
       xpReward: 100,
       steps: [
         { desc: 'Load the Iris Flowers dataset',          blockId: 'load_dataset', match: { dataset: 'Iris Flowers' }, done: false },
-        { desc: 'Split it into practice data and quiz data', blockId: 'split_data', done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data', done: false },
         { desc: 'Create a KNN model',                     blockId: 'create_knn',   done: false },
         { desc: 'Train it on the practice data',          blockId: 'train_model',  done: false },
         { desc: 'Type in a new flower\'s sizes and predict its kind', blockId: 'predict_ml', done: false },
@@ -219,14 +219,14 @@ NB.GAMIFICATION = (() => {
       section: 'Classic machine learning',
       name: 'Model Showdown',
       description: 'Train two different models on the same data and see which one wins.',
-      analogy: 'It\'s like two classmates taking the same quiz to see who studied better. Same questions, fair contest, and the higher score wins.',
+      analogy: 'It\'s like two classmates taking the same test to see who studied better. Same questions, fair contest, and the higher score wins.',
       xpReward: 150,
       steps: [
         { desc: 'Load the Iris Flowers dataset',          blockId: 'load_dataset',         match: { dataset: 'Iris Flowers' }, done: false },
-        { desc: 'Split it into practice data and quiz data', blockId: 'split_data',        done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data',        done: false },
         { desc: 'Create a KNN model',                     blockId: 'create_knn',           done: false },
         { desc: 'Create a decision tree',                 blockId: 'create_decision_tree', done: false },
-        { desc: 'Train both: one train block for myKNN, one for myTree', blockId: 'train_model', done: false },
+        { desc: 'Train both: one train block for each model', blockId: 'train_model', done: false },
         { desc: 'Compare the two and see which wins',     blockId: 'compare_models',       done: false },
       ]
     },
@@ -239,29 +239,44 @@ NB.GAMIFICATION = (() => {
       xpReward: 150,
       steps: [
         { desc: 'Load the Titanic Survival dataset',      blockId: 'load_dataset',        match: { dataset: 'Titanic Survival' }, done: false },
-        { desc: 'Split it into practice data and quiz data', blockId: 'split_data',       done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data',       done: false },
         { desc: 'Create a logistic regression model',     blockId: 'create_logistic_reg', done: false },
         { desc: 'Train it on the practice data',          blockId: 'train_model',         done: false },
         { desc: 'See which ones it gets mixed up (confusion matrix)', blockId: 'show_confusion_matrix', done: false },
-        { desc: 'Show the ROC curve to see the trade-off', blockId: 'show_roc_curve',     done: false },
       ]
     },
     {
       id: 'mission_dropout',
       section: 'Neural networks',
       name: 'Stop Memorizing',
-      description: 'Add dropout so your network learns patterns instead of memorizing answers.',
+      description: 'Add a dropout layer so your network learns real patterns instead of memorizing answers.',
       analogy: 'Memorizing the answers to a practice test doesn\'t help on the real test. Dropout makes the network learn the real ideas instead of memorizing.',
       xpReward: 200,
       steps: [
-        { desc: 'Load a dataset',                         blockId: 'load_dataset',       done: false },
-        { desc: 'Put every column on the same 0 to 1 scale', blockId: 'normalize_data', done: false },
-        { desc: 'Create a neural network',                blockId: 'create_nn',          done: false },
-        { desc: 'Add a layer of neurons (Dense)',         blockId: 'add_dense_layer',    done: false },
-        { desc: 'Add a Dropout layer after it',           blockId: 'add_dropout',        done: false },
-        { desc: 'Compile it so it knows how to learn',    blockId: 'compile_nn',         done: false },
-        { desc: 'Train it',                               blockId: 'train_nn',           done: false },
-        { desc: 'Look at the model summary',              blockId: 'show_model_summary', done: false },
+        { desc: 'Load the Iris Flowers dataset',          blockId: 'load_dataset',   match: { dataset: 'Iris Flowers' }, done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data', done: false },
+        { desc: 'Build a network with a linear layer and a ReLU', blockId: 'relu_layer', done: false },
+        { desc: 'Add a dropout layer under the ReLU',     blockId: 'dropout_layer',  done: false },
+        { desc: 'Train it, and watch the practice score', blockId: 'train_model',    done: false },
+        { desc: 'Test it: is the test score close to the practice score?', blockId: 'show_accuracy', done: false },
+      ]
+    },
+    {
+      id: 'mission_cnn',
+      section: 'Neural networks',
+      name: 'Shape Spotter',
+      description: 'Teach a network to tell circles, squares and triangles apart by looking at the pictures themselves.',
+      analogy: 'When you look at a shape, your eyes notice edges and corners first, and then your brain puts them together. A conv layer is a set of tiny magnifying glasses that hunt for those edges and corners all over the picture.',
+      xpReward: 250,
+      steps: [
+        { desc: 'Load the Shapes pictures',               blockId: 'load_dataset',   match: { dataset: 'Shapes (pictures)' }, done: false },
+        { desc: 'Look at the pictures',                   blockId: 'show_dataset',   done: false },
+        { desc: 'Split it into practice data and test data', blockId: 'split_data', done: false },
+        { desc: 'Add a neural network block',             blockId: 'neural_network', done: false },
+        { desc: 'Put a conv layer inside it',             blockId: 'conv_layer',     done: false },
+        { desc: 'Add a pool layer under the conv layer',  blockId: 'pool_layer',     done: false },
+        { desc: 'Train it',                               blockId: 'train_model',    done: false },
+        { desc: 'Test it: how many shapes does it get right?', blockId: 'show_accuracy', done: false },
       ]
     },
   ];
@@ -271,7 +286,7 @@ NB.GAMIFICATION = (() => {
     'mission_1', 'mission_explore',
     'mission_2', 'mission_linreg', 'mission_7', 'mission_tree', 'mission_predict',
     'mission_compare', 'mission_eval', 'mission_8',
-    'mission_3', 'mission_dropout',
+    'mission_3', 'mission_dropout', 'mission_cnn',
     'mission_4', 'mission_5', 'mission_6',
   ];
   MISSIONS.sort((a, b) => MISSION_ORDER.indexOf(a.id) - MISSION_ORDER.indexOf(b.id));
@@ -286,6 +301,7 @@ NB.GAMIFICATION = (() => {
     missionProgress: {}, // missionId -> array of completed step indices
     activeMissionId: null, // the mission the student picked; null = next unfinished
     dailyActivity: {}, // "YYYY-MM-DD" -> { missions: 0, badges: 0, runs: 0 }
+    datasetsSeen: [], // names of the datasets loaded so far
     stats: {
       run_count: 0,
       blocks_used: 0,
@@ -362,6 +378,7 @@ NB.GAMIFICATION = (() => {
         if (!Array.isArray(state.earnedBadges)) state.earnedBadges = [];
         if (!state.missionProgress || typeof state.missionProgress !== 'object') state.missionProgress = {};
         if (!state.dailyActivity || typeof state.dailyActivity !== 'object') state.dailyActivity = {};
+        if (!Array.isArray(state.datasetsSeen)) state.datasetsSeen = [];
         // Re-init mission progress if missing
         MISSIONS.forEach(m => {
           if (!state.missionProgress[m.id]) state.missionProgress[m.id] = [];
@@ -415,6 +432,15 @@ NB.GAMIFICATION = (() => {
     }
     checkBadges();
     save();
+  }
+
+  // "Data Wrangler" counts different datasets, so loading Iris three times
+  // doesn't earn it
+  function trackDataset(name) {
+    if (!Array.isArray(state.datasetsSeen)) state.datasetsSeen = [];
+    if (!name || state.datasetsSeen.includes(name)) return;
+    state.datasetsSeen.push(name);
+    trackStat('datasets_loaded');
   }
 
   // ── Badge Checking ─────────────────────────────────────────────────────────
@@ -535,6 +561,7 @@ NB.GAMIFICATION = (() => {
     },
     awardXP,
     trackStat,
+    trackDataset,
     onBlockUsed,
     resetMission,
     resetAllMissions,

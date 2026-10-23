@@ -11,13 +11,25 @@ NB.VISUALIZER = (() => {
   let activeChart = null;
 
   // ── Console Output ─────────────────────────────────────────────────────────
+  // Counts warnings and errors, so the executor can tell when a block
+  // couldn't do its job
+  let problems = 0;
+
   function log(msg, type = 'info') {
+    if (type === 'warn' || type === 'error') problems++;
     const log = document.getElementById('console-log');
     if (!log) return;
     const entry = document.createElement('div');
     entry.className = `console-entry ${type}`;
     const time = new Date().toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    entry.innerHTML = `<span class="log-time">${time}</span><span class="log-msg">${msg}</span>`;
+    // Plain text, so whatever a student types (like "<3") shows as typed
+    const timeEl = document.createElement('span');
+    timeEl.className = 'log-time';
+    timeEl.textContent = time;
+    const msgEl = document.createElement('span');
+    msgEl.className = 'log-msg';
+    msgEl.textContent = msg;
+    entry.append(timeEl, msgEl);
     log.appendChild(entry);
     log.scrollTop = log.scrollHeight;
   }
@@ -171,10 +183,10 @@ NB.VISUALIZER = (() => {
     if (activeChart) activeChart.destroy();
     NB.switchInspectorTab?.('stage');
 
-    const epochs = history.loss.map((_, i) => `Epoch ${i + 1}`);
+    const epochs = history.loss.map((_, i) => `Round ${i + 1}`);
     const datasets = [
       {
-        label: 'Loss',
+        label: 'Mistakes (loss)',
         data: history.loss,
         borderColor: '#EF4444', backgroundColor: 'rgba(239,68,68,0.1)',
         tension: 0.4, pointRadius: 3, fill: true, yAxisID: 'y',
@@ -182,7 +194,7 @@ NB.VISUALIZER = (() => {
     ];
     if (history.acc) {
       datasets.push({
-        label: 'Accuracy',
+        label: 'Practice score',
         data: history.acc,
         borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)',
         tension: 0.4, pointRadius: 3, fill: true, yAxisID: 'y1',
@@ -197,7 +209,7 @@ NB.VISUALIZER = (() => {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          title: { display: true, text: title || 'Training History', color: '#F1F5F9', font: { size: 13, family: 'Nunito', weight: '700' } },
+          title: { display: true, text: title || 'Training progress', color: '#F1F5F9', font: { size: 13, family: 'Nunito', weight: '700' } },
           legend: { labels: { color: '#D1D5DB', font: { family: 'Nunito' } } },
         },
         scales: {
@@ -321,8 +333,8 @@ NB.VISUALIZER = (() => {
       probsHtml = `<div class="pred-probs">
         ${Object.entries(allProbs).map(([cls, prob]) => `
           <div class="prob-row">
-            <span class="prob-label">${cls}</span>
-            <div class="prob-bar-bg"><div class="prob-bar" style="width:${Math.round(prob*100)}%;background:${cls === label ? '#10B981' : '#3B82F6'}"></div></div>
+            <span class="prob-label">${escHtml(cls)}</span>
+            <div class="prob-bar-bg"><div class="prob-bar" style="width:${Math.round(prob*100)}%;background:${String(cls) === String(label) ? '#8B5CF6' : '#475569'}"></div></div>
             <span class="prob-pct">${Math.round(prob*100)}%</span>
           </div>`).join('')}
       </div>`;
@@ -331,9 +343,98 @@ NB.VISUALIZER = (() => {
       <div class="pred-card">
         <div class="pred-icon">🔮</div>
         <div class="pred-result-label">Prediction</div>
-        <div class="pred-result-value">${label}</div>
+        <div class="pred-result-value">${escHtml(label)}</div>
         ${confPct != null ? `<div class="pred-confidence"><div class="conf-bar-bg"><div class="conf-bar" style="width:${confPct}%"></div></div><span>${confPct}% confident</span></div>` : ''}
         ${probsHtml}
+      </div>`);
+  }
+
+  // ── Pictures ──────────────────────────────────────────────────────────────
+  const escHtml = (v) =>
+    String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // Paints one row of pixel brightnesses (0 dark … 1 bright) onto a canvas
+  function drawPixels(canvas, pixels, w, h) {
+    if (!canvas) return;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    for (let i = 0; i < w * h; i++) {
+      const v = Math.round(Math.max(0, Math.min(1, +pixels[i] || 0)) * 255);
+      img.data[i * 4] = v;
+      img.data[i * 4 + 1] = v;
+      img.data[i * 4 + 2] = v;
+      img.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  // "Show the data" for a picture dataset: the pictures themselves, not 257 columns
+  function showPictureGrid(dataset, count = 24) {
+    const { width: w, height: h } = dataset.image;
+    const rows = dataset.data.slice(0, count);
+    showVisualization(`
+      <div class="pic-wrap">
+        <div class="stage-table-header">
+          <div class="stage-table-info">
+            <span class="stage-table-name">${escHtml(dataset.name || 'Pictures')}</span>
+            <span class="stage-table-badge">${dataset.data.length} pictures</span>
+            <span class="stage-table-badge">${w}×${h} pixels</span>
+          </div>
+        </div>
+        <div class="pic-grid">
+          ${rows.map((r, i) => `
+            <figure class="pic-item">
+              <canvas class="pic" data-i="${i}"></canvas>
+              <figcaption>${escHtml(r[r.length - 1])}</figcaption>
+            </figure>`).join('')}
+        </div>
+        <p class="pic-note">The first ${rows.length} pictures. To the computer, each one is ${w * h} numbers, one per pixel, from 0 (dark) to 1 (bright).</p>
+      </div>`);
+    document.querySelectorAll('#stage-visualization canvas.pic').forEach((c) => drawPixels(c, rows[+c.dataset.i], w, h));
+  }
+
+  // A prediction about one picture: the picture, the guess and the real answer
+  function showPicturePrediction(pixels, w, h, guess, truth, probs) {
+    const right = truth != null && String(guess) === String(truth);
+    const probsHtml = probs ? `<div class="pred-probs">
+        ${Object.entries(probs).map(([cls, prob]) => `
+          <div class="prob-row">
+            <span class="prob-label">${escHtml(cls)}</span>
+            <div class="prob-bar-bg"><div class="prob-bar" style="width:${Math.round(prob * 100)}%;background:${String(cls) === String(guess) ? '#8B5CF6' : '#475569'}"></div></div>
+            <span class="prob-pct">${Math.round(prob * 100)}%</span>
+          </div>`).join('')}
+      </div>` : '';
+    showVisualization(`
+      <div class="pred-card">
+        <canvas class="pic pic-big"></canvas>
+        <div class="pred-result-label">Prediction</div>
+        <div class="pred-result-value">${escHtml(guess)}</div>
+        ${truth != null ? `<div class="pic-truth ${right ? 'right' : 'wrong'}">Real answer: ${escHtml(truth)} ${right ? '✓' : '✗'}</div>` : ''}
+        ${probsHtml}
+      </div>`);
+    drawPixels(document.querySelector('#stage-visualization canvas.pic-big'), pixels, w, h);
+  }
+
+  // The "say" block: a speech bubble on the Stage
+  function showSay(text) {
+    showVisualization(`
+      <div class="say-card">
+        <div class="say-bubble">${escHtml(text)}</div>
+        <div class="say-robot" aria-hidden="true">🤖</div>
+      </div>`);
+  }
+
+  // Test result for a model that guesses a number: how far off, on average
+  function showGuessError(modelName, off, column) {
+    showVisualization(`
+      <div class="accuracy-card">
+        <div class="acc-model">${escHtml(modelName)}</div>
+        <div class="pred-result-label">Average miss</div>
+        <div class="guess-off">±${escHtml(off)}</div>
+        <div class="acc-grade">${escHtml(column)}</div>
+        <div class="acc-model">Smaller is better</div>
       </div>`);
   }
 
@@ -342,10 +443,10 @@ NB.VISUALIZER = (() => {
     const n = labels.length;
     let html = `<div class="confusion-matrix-wrap"><div class="cm-title">Confusion Matrix</div>
       <table class="cm-table">
-        <thead><tr><th>Actual ↓ / Pred →</th>${labels.map(l => `<th>${l}</th>`).join('')}</tr></thead>
+        <thead><tr><th>Actual ↓ / Pred →</th>${labels.map(l => `<th>${escHtml(l)}</th>`).join('')}</tr></thead>
         <tbody>
           ${matrix.map((row, i) => `
-            <tr><th>${labels[i]}</th>${row.map((v, j) => `<td class="${i === j ? 'cm-correct' : 'cm-wrong'}" style="opacity:${0.3 + 0.7 * (v / Math.max(...matrix.flat(), 1))}">${v}</td>`).join('')}</tr>
+            <tr><th>${escHtml(labels[i])}</th>${row.map((v, j) => `<td class="${i === j ? 'cm-correct' : 'cm-wrong'}" style="opacity:${0.3 + 0.7 * (v / Math.max(...matrix.flat(), 1))}">${v}</td>`).join('')}</tr>
           `).join('')}
         </tbody>
       </table>
@@ -362,26 +463,26 @@ NB.VISUALIZER = (() => {
     showVisualization(`
       <div class="sentiment-card">
         <div class="sent-icon" style="font-size:3rem">${icon}</div>
-        <div class="sent-label" style="color:${color}">${sentiment.toUpperCase()}</div>
-        <div class="sent-text">"${text.length > 60 ? text.slice(0, 60) + '…' : text}"</div>
+        <div class="sent-label" style="color:${color}">${{ positive: 'SOUNDS HAPPY', negative: 'SOUNDS SAD', neutral: 'NEUTRAL' }[sentiment] || sentiment.toUpperCase()}</div>
+        <div class="sent-text">"${escHtml(text.length > 60 ? text.slice(0, 60) + '…' : text)}"</div>
         <div class="sent-bar-wrap">
           <div class="sent-bar" style="width:${pct}%;background:${color}"></div>
         </div>
-        <div class="sent-score">Confidence: ${pct}%</div>
+        <div class="sent-score">${sentiment === 'neutral' ? 'No happy or sad words found' : `${pct}% sure`}</div>
       </div>`);
   }
 
   // ── Word Frequency Chart ───────────────────────────────────────────────────
   function showWordFrequency(freqMap) {
     const sorted = Object.entries(freqMap).sort((a, b) => b[1] - a[1]).slice(0, 12);
-    showBarChart(sorted.map(e => e[0]), sorted.map(e => e[1]), 'Word Frequency');
+    showBarChart(sorted.map(e => e[0]), sorted.map(e => e[1]), 'How often each word shows up');
   }
 
   // ── Tokenize Display ───────────────────────────────────────────────────────
   function showTokens(tokens) {
     const html = `<div class="token-display">
-      <div class="token-title">🔤 Tokens (${tokens.length} words)</div>
-      <div class="token-chips">${tokens.map((t, i) => `<span class="token-chip" style="animation-delay:${i * 60}ms">${t}</span>`).join('')}</div>
+      <div class="token-title">🔤 ${tokens.length} words (computers call them tokens)</div>
+      <div class="token-chips">${tokens.map((t, i) => `<span class="token-chip" style="animation-delay:${i * 60}ms">${escHtml(t)}</span>`).join('')}</div>
     </div>`;
     showVisualization(html);
   }
@@ -394,7 +495,7 @@ NB.VISUALIZER = (() => {
     const totalParams = layers.reduce((s, l) => s + (l.params || 0), 0);
     showVisualization(`
       <div class="model-summary">
-        <div class="summary-title">🧠 ${modelName} — Architecture</div>
+        <div class="summary-title">🧠 ${escHtml(modelName)}: layers</div>
         <table class="summary-table">
           <thead><tr><th>Layer</th><th>Type</th><th>Output Shape</th><th>Parameters</th></tr></thead>
           <tbody>${rows}</tbody>
@@ -474,84 +575,69 @@ NB.VISUALIZER = (() => {
       <div class="image-display">
         <div class="filter-badge">${filterName}</div>
         <img src="${src}" alt="Filtered image" class="stage-img" style="filter:${cssFilter}">
-        <div class="img-caption">Filter applied: <strong>${filterName}</strong>${label ? ' — ' + label : ''}</div>
+        <div class="img-caption">Filter applied: <strong>${filterName}</strong>${label ? ' · ' + label : ''}</div>
       </div>`;
   }
 
   // Detection overlay drawn on canvas (no CORS issues with data-URLs)
-  function showDetectionOverlay(src, detections, label) {
-    clearStage();
+  // Draws the photo with a labeled box around each object the AI found.
+  // Boxes come in the photo's own pixel size, so the canvas matches it.
+  function showDetectionOverlay(src, detections) {
+    clearStage(false);
     const viz = document.getElementById('stage-visualization');
     if (!viz) return;
     viz.classList.remove('hidden');
-
-    // Draw the detections on a canvas over the image
-    const wrap = document.createElement('div');
-    wrap.className = 'image-display detection-wrap';
-    const canvas = document.createElement('canvas');
-    canvas.className = 'detection-canvas';
-    canvas.width = 320; canvas.height = 240;
-
-    const ctx2 = canvas.getContext('2d');
-
+    NB.switchInspectorTab?.('stage');
+    viz.innerHTML = `
+      <div class="image-display detection-wrap">
+        <canvas class="detection-canvas"></canvas>
+        <div class="img-caption">${detections.length ? `Found ${detections.length} ${detections.length === 1 ? 'thing' : 'things'}` : 'Nothing it knows'}</div>
+      </div>`;
+    const canvas = viz.querySelector('canvas');
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => {
-      ctx2.drawImage(img, 0, 0, 320, 240);
-      const colors = { cat:'#10B981', dog:'#3B82F6', car:'#F59E0B', flower:'#F97316', house:'#8B5CF6', butterfly:'#06B6D4', tree:'#10B981', object:'#EF4444' };
-      detections.forEach(d => {
-        const color = colors[d.class] || '#EF4444';
-        // Bounding box
-        ctx2.strokeStyle = color;
-        ctx2.lineWidth = 3;
-        ctx2.strokeRect(d.bbox[0], d.bbox[1], d.bbox[2], d.bbox[3]);
-        // Label background
-        const text = `${d.class} ${Math.round(d.score*100)}%`;
-        ctx2.font = 'bold 13px Nunito, sans-serif';
-        const tw = ctx2.measureText(text).width;
-        ctx2.fillStyle = color;
-        ctx2.fillRect(d.bbox[0] - 1, d.bbox[1] - 22, tw + 10, 20);
-        // Label text
-        ctx2.fillStyle = 'white';
-        ctx2.fillText(text, d.bbox[0] + 4, d.bbox[1] - 7);
-      });
-    };
-    img.onerror = () => {
-      // Image failed to load — draw boxes over dark bg anyway
-      ctx2.fillStyle = '#0F172A';
-      ctx2.fillRect(0, 0, 320, 240);
-      ctx2.fillStyle = 'rgba(129,140,248,0.1)';
-      ctx2.fillRect(0, 0, 320, 240);
-      const colors = { cat:'#10B981', dog:'#3B82F6', car:'#F59E0B', flower:'#F97316', house:'#8B5CF6', butterfly:'#06B6D4', tree:'#10B981', object:'#EF4444' };
-      // Draw emoji in center
-      const emojiMap = { cat:'🐱', dog:'🐶', car:'🚗', flower:'🌸', house:'🏠', butterfly:'🦋' };
-      const labelKey = (label||'').replace(/^.+? /, '').toLowerCase();
-      const emoji = emojiMap[labelKey] || '🖼️';
-      ctx2.font = '80px serif';
-      ctx2.textAlign = 'center';
-      ctx2.textBaseline = 'middle';
-      ctx2.fillText(emoji, 160, 110);
-      detections.forEach(d => {
-        const color = colors[d.class] || '#EF4444';
-        ctx2.strokeStyle = color;
-        ctx2.lineWidth = 3;
-        ctx2.strokeRect(d.bbox[0], d.bbox[1], d.bbox[2], d.bbox[3]);
-        const text = `${d.class} ${Math.round(d.score*100)}%`;
-        ctx2.font = 'bold 13px sans-serif';
-        ctx2.fillStyle = color;
-        const tw = ctx2.measureText(text).width;
-        ctx2.fillRect(d.bbox[0] - 1, d.bbox[1] - 22, tw + 10, 20);
-        ctx2.fillStyle = 'white';
-        ctx2.fillText(text, d.bbox[0] + 4, d.bbox[1] - 7);
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const c = canvas.getContext('2d');
+      c.drawImage(img, 0, 0);
+      const palette = ['#8B5CF6', '#F59E0B', '#10B981', '#EF4444', '#06B6D4', '#EC4899'];
+      const scale = Math.max(1, img.naturalWidth / 330);
+      detections.forEach((d, n) => {
+        const [x, y, w, h] = d.bbox;
+        const color = palette[n % palette.length];
+        c.strokeStyle = color;
+        c.lineWidth = 3 * scale;
+        c.strokeRect(x, y, w, h);
+        const text = `${d.class} ${Math.round(d.score * 100)}%`;
+        c.font = `bold ${13 * scale}px Inter, sans-serif`;
+        const tw = c.measureText(text).width;
+        const ty = Math.max(0, y - 20 * scale);
+        c.fillStyle = color;
+        c.fillRect(x - 1, ty, tw + 10 * scale, 20 * scale);
+        c.fillStyle = 'white';
+        c.fillText(text, x + 4 * scale, ty + 15 * scale);
       });
     };
     img.src = src;
+  }
 
-    wrap.appendChild(canvas);
-    const cap = document.createElement('div');
-    cap.className = 'img-caption';
-    cap.innerHTML = `🔍 Found <strong>${detections.length}</strong> object(s) detected`;
-    wrap.appendChild(cap);
-    viz.appendChild(wrap);
+  // MobileNet's answer: the photo on top, then its best guesses
+  function showPhotoPrediction(src, guess, confidence, probs) {
+    const rows = Object.entries(probs || {}).map(([cls, p]) => `
+      <div class="prob-row">
+        <span class="prob-label">${escHtml(cls)}</span>
+        <div class="prob-bar-bg"><div class="prob-bar" style="width:${Math.round(p * 100)}%;background:${cls === guess ? '#8B5CF6' : '#475569'}"></div></div>
+        <span class="prob-pct">${Math.round(p * 100)}%</span>
+      </div>`).join('');
+    showVisualization(`
+      <div class="pred-card">
+        <img class="photo-guess" src="${escHtml(src)}" alt="The picture the AI looked at">
+        <div class="pred-result-label">MobileNet thinks it's a</div>
+        <div class="pred-result-value">${escHtml(guess)}</div>
+        <div class="pred-confidence"><div class="conf-bar-bg"><div class="conf-bar" style="width:${Math.round(confidence * 100)}%"></div></div><span>${Math.round(confidence * 100)}% sure</span></div>
+        ${rows ? `<div class="pred-probs">${rows}</div>` : ''}
+      </div>`);
   }
 
   // ── Class Distribution Chart ───────────────────────────────────────────────
@@ -563,7 +649,7 @@ NB.VISUALIZER = (() => {
       const lbl = String(row[labelCol]);
       counts[lbl] = (counts[lbl] || 0) + 1;
     });
-    showBarChart(Object.keys(counts), Object.values(counts), 'Class Distribution');
+    showBarChart(Object.keys(counts), Object.values(counts), 'How many of each kind');
   }
 
   // ── Accuracy Display ───────────────────────────────────────────────────────
@@ -573,7 +659,7 @@ NB.VISUALIZER = (() => {
     const grade = pct >= 90 ? 'Excellent! 🏆' : pct >= 75 ? 'Good Job! 👍' : pct >= 50 ? 'Keep Training! 💪' : 'Needs Work 🔧';
     showVisualization(`
       <div class="accuracy-card">
-        <div class="acc-model">${modelName}</div>
+        <div class="acc-model">${escHtml(modelName)}</div>
         <div class="acc-ring-wrap">
           <svg viewBox="0 0 100 100" class="acc-ring">
             <circle cx="50" cy="50" r="42" fill="none" stroke="#1F2937" stroke-width="10"/>
@@ -583,7 +669,7 @@ NB.VISUALIZER = (() => {
               stroke-linecap="round"
               style="transition:stroke-dasharray 1s ease;"/>
             <text x="50" y="48" text-anchor="middle" fill="${color}" font-size="22" font-weight="bold" >${pct}%</text>
-            <text x="50" y="62" text-anchor="middle" fill="#9CA3AF" font-size="9" >accuracy</text>
+            <text x="50" y="62" text-anchor="middle" fill="#9CA3AF" font-size="9" >test score</text>
           </svg>
         </div>
         <div class="acc-grade" style="color:${color}">${grade}</div>
@@ -728,7 +814,7 @@ NB.VISUALIZER = (() => {
         plugins: {
           title: {
             display: true,
-            text: `ROC — ${modelName}${classNote}  ·  AUC ${aucPct}%  ·  +${posClass} / −${negClass}`,
+            text: `ROC curve for ${modelName}${classNote}  ·  AUC ${aucPct}%  ·  +${posClass} / −${negClass}`,
             color: '#F1F5F9',
             font: { size: 12, family: 'Nunito', weight: '700' },
           },
@@ -792,9 +878,10 @@ NB.VISUALIZER = (() => {
   }
 
   return {
-    log, clearConsole,
+    log, clearConsole, problems: () => problems,
     clearStage, showMessage, showVisualization,
     showDatasetPreview, showBarChart, showLineChart,
+    showPictureGrid, showPicturePrediction, showGuessError, showPhotoPrediction, showSay,
     showScatterPlot, showPredictionCard, showConfusionMatrix,
     showSentimentResult, showWordFrequency, showTokens,
     showModelSummary, showRLGrid,

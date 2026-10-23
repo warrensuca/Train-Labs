@@ -53,8 +53,8 @@ NB.EXPLAIN_VISUALS = (() => {
     split: () =>
       svg(
         rect(20, 20, 176, 18, "a", 3) + rect(200, 20, 40, 18, "b", 3) +
-        text(108, 54, "80% train — the model studies") + text(220, 54, "20% test") +
-        text(108, 14, "practice questions") + text(220, 14, "the quiz"),
+        text(108, 54, "80% practice: the model studies") + text(220, 54, "20% test") +
+        text(108, 14, "practice questions") + text(220, 14, "the test"),
       ),
     scale: () =>
       svg(
@@ -130,7 +130,7 @@ NB.EXPLAIN_VISUALS = (() => {
       ["✓", "✓", "✗", "✓", "✓", "✓", "✓", "✗", "✓", "✓"].forEach((m, i) => {
         s += rect(20 + i * 22, 14, 18, 18, m === "✓" ? "c" : "b", 3) + text(29 + i * 22, 27, m);
       });
-      return svg(s + text(130, 52, "8 / 10 correct on unseen data = 80%"));
+      return svg(s + text(130, 52, "8 of 10 right on the test = 80%"));
     },
     confusion: () => {
       let s = "";
@@ -169,11 +169,26 @@ NB.EXPLAIN_VISUALS = (() => {
       }));
       return svg(s + text(130, 63, "some neurons nap each step"));
     },
+    pool: () => {
+      let s = "";
+      const big = [[.2, .9, .3, .1], [.4, .5, .2, .7], [.1, .2, .8, .3], [.6, .1, .4, .2]];
+      big.forEach((row, r) => row.forEach((v, c) =>
+        (s += `<rect x="${40 + c * 12}" y="${8 + r * 12}" width="10" height="10" rx="1.5" class="a" opacity="${0.15 + v * 0.85}"/>`)));
+      [[.9, .7], [.6, .8]].forEach((row, r) => row.forEach((v, c) =>
+        (s += `<rect x="${170 + c * 22}" y="${14 + r * 22}" width="20" height="20" rx="2" class="a" opacity="${0.15 + v * 0.85}"/>`)));
+      return svg(s + arrow(100, 32, 160) + text(64, 62, "4 × 4") + text(191, 62, "2 × 2: keep the brightest"));
+    },
+    relu: () =>
+      svg(
+        `<path d="M30 46H230" class="s" stroke-dasharray="3 3"/>` +
+        `<path d="M40 46H130L210 10" class="sa" stroke-width="2.5"/>` +
+        text(85, 60, "negative → 0") + text(178, 44, "positive passes", "start"),
+      ),
     loss: () =>
       svg(
         `<path d="M20 6V58H244" class="s"/>` +
         `<path d="M24 10C60 40 90 48 140 52S220 55 240 55" class="sa" stroke-width="2"/>` +
-        text(30, 20, "loss", "start") + text(240, 50, "epochs →", "end"),
+        text(30, 20, "mistakes", "start") + text(240, 50, "rounds →", "end"),
       ),
     pixels: () => {
       let s = "";
@@ -224,142 +239,158 @@ NB.EXPLANATIONS = {
   // ══ DATA ══════════════════════════════════════════════════════════════════
   load_dataset: {
     title: "Load Dataset",
-    what: "Brings your examples into the workspace so the model has information to learn from. Each row is usually one example, and each column describes something about that example.",
-    why: "A model learns patterns from examples. If the examples are missing important information or don't represent the real world, its predictions may be unreliable.",
-    when: "At the beginning of a workflow, or whenever you want to experiment with a different dataset.",
-    example: "Iris Flowers: 150 rows (one per flower), with columns for petal and sepal sizes plus the species.",
+    what: "Brings your examples into the workspace so the model has something to learn from. Each row is one example, and each column describes something about it.",
+    why: "A model learns patterns from examples. If the examples are missing important information or don't match the real world, its predictions won't be reliable.",
+    when: "At the start of every project. Pick “My drawings” to draw your own pictures, or “My table” to type your own examples, and teach a model about anything you like.",
+    example: "Iris Flowers: 150 rows, one per flower, with columns for petal and sepal sizes plus the kind of flower.",
     visual: "table",
   },
   show_dataset: {
-    title: "Show Dataset Preview",
-    what: "Shows the first few rows of your data as a table, so you can see exactly what the model is about to learn from.",
-    why: "Looking before you train helps you catch problems early — blank cells, strange numbers, or columns that don't make sense. A model can't tell you its data is weird; you have to look.",
-    when: "Right after loading data, and again after changing it (filtering or normalizing). Remember it only shows a few rows, so problems further down can still hide.",
+    title: "Show the Data",
+    what: "Shows the first rows of your data as a table, so you can see exactly what the model is about to learn from.",
+    why: "Looking before you train helps you catch problems early, like blank cells, strange numbers or columns that don't make sense. A model can't tell you its data is weird; you have to look.",
+    when: "Right after loading data, and again after changing it. It only shows the first rows, so problems further down can still hide. For a picture dataset, it shows the pictures instead of a table.",
     visual: "table",
   },
   split_data: {
-    title: "Split Data",
-    what: "Cuts your examples into two piles: a training pile the model studies, and a test pile it never sees until the very end.",
-    why: "A model can memorize answers instead of learning patterns. Testing on brand-new examples is the only fair way to know if it really learned — like a quiz with new questions, not the practice ones.",
-    when: "Before training any model you want to measure. 80% train / 20% test is a good default. With a small dataset the test pile is tiny, so the score can jump around from run to run.",
-    example: "150 flowers → 120 to learn from, 30 for the quiz.",
+    title: "Split into Practice and Test",
+    what: "Cuts your examples into two piles: practice data the model learns from, and test data it never sees until the test.",
+    why: "A model can memorize answers instead of learning patterns. Testing it on brand-new examples is the only fair way to know if it really learned, like a test with new questions instead of the practice ones.",
+    when: "Before training any model you want to test. 80% / 20% is a good start. With a small dataset the test pile is tiny, so the score can jump around from run to run.",
+    example: "150 flowers → 120 to practice on, 30 for the test.",
     visual: "split",
   },
   normalize_data: {
-    title: "Normalize Data",
+    title: "Scale Numbers to 0–1",
     what: "Squishes every number column so it fits between 0 and 1. The smallest value becomes 0 and the biggest becomes 1.",
-    why: "If one column is in the thousands (house price) and another is 1–5 (bedrooms), the big numbers drown out the small ones. Putting every column on the same scale makes it fair — and helps neural networks learn faster.",
-    when: "Before models that measure distance (KNN, K-Means) and before neural networks. Decision trees don't need it. One extreme value (an outlier) can squash everything else close to 0.",
+    why: "If one column is in the thousands (house size) and another is 1 to 5 (bedrooms), the big numbers drown out the small ones. Putting every column on the same scale makes it fair, and helps neural networks learn faster.",
+    when: "Before models that measure distance (KNN, K-Means) and before neural networks. Decision trees don't need it. One extreme value can squash everything else close to 0.",
     visual: "scale",
   },
   shuffle_dataset: {
-    title: "Shuffle Dataset",
+    title: "Shuffle the Rows",
     what: "Mixes up the order of the rows, like shuffling a deck of cards.",
-    why: "Data often comes sorted — all of one kind first, then the next. If you split sorted data, the test pile might contain only one kind, and the quiz isn't fair.",
+    why: "Data often comes sorted, all of one kind first, then the next. If you split sorted data, the test pile might hold only one kind, and the test isn't fair.",
     when: "Before splitting your data. Don't shuffle when order is the point, like predicting tomorrow's weather from the days before it.",
     visual: "shuffle",
   },
   filter_dataset: {
-    title: "Filter Dataset",
-    what: "Keeps only the rows that match a rule, like “keep rows where class = setosa”.",
+    title: "Keep Rows Where",
+    what: "Keeps only the rows that match a rule, like “keep rows where species = setosa”.",
     why: "It lets you zoom in on one group to study it, or remove rows you don't want the model to learn from.",
-    when: "When exploring a group or removing bad rows. Careful: filter too much and the model has too few examples — or examples that no longer represent the real world.",
+    when: "When exploring one group or removing bad rows. Careful: keep too few rows and the model has too little to learn from, or examples that no longer match the real world.",
     visual: "filter",
   },
-  dataset_size: {
-    title: "Dataset Size",
-    what: "Counts how many rows (examples) are in your data.",
-    why: "More examples usually let a model learn more reliable patterns. Knowing the size tells you whether you have enough to learn from.",
-    when: "After loading or filtering. A big number doesn't guarantee good data — 10,000 copies of the same mistake still teach a mistake.",
+  drop_column: {
+    title: "Leave Out a Column",
+    what: "Hides one clue column, so your models have to guess without it.",
+    why: "It shows which clues really matter. If the test score drops a lot, the model needed that clue. If it barely changes, that clue wasn't helping much.",
+    when: "After loading data and before training. Try leaving out a different column each time and compare the scores.",
+    tryIt: "Load Titanic Survival, leave out sex_male, then train and test a decision tree. Does it do worse without that clue?",
+    visual: "filter",
+  },
+  set_answer: {
+    title: "Make It the Answer",
+    what: "Picks which column your models learn to guess. All the other columns become clues.",
+    why: "The same data can answer different questions. Flower sizes can tell you the kind of flower, or one size can be guessed from the others.",
+    when: "After loading data and before training. If the answer is a number with lots of different values, like a size or a price, use linear regression.",
+    tryIt: "Load Iris Flowers and make petal_width the answer. Can linear regression guess it from the other sizes?",
     visual: "table",
   },
   show_correlation_heatmap: {
     title: "Correlation Heatmap",
     what: "Draws a color grid showing which number columns move together. A bright square means when one goes up, the other tends to change too.",
-    why: "It helps you guess which columns are useful clues for a prediction, and spot two columns that basically say the same thing.",
-    when: "While exploring, before choosing features. Correlation isn't causation: ice-cream sales and sunburns rise together, but sunny weather causes both. It also only catches straight-line relationships.",
+    why: "It helps you guess which columns are useful clues, and spot two columns that basically say the same thing.",
+    when: "While exploring, before deciding which columns to use. Moving together doesn't mean one causes the other: ice-cream sales and sunburns rise together, but sunny weather causes both. It only catches straight-line patterns.",
     visual: "heatmap",
   },
 
   // ══ MACHINE LEARNING ══════════════════════════════════════════════════════
   create_knn: {
     title: "K-Nearest Neighbors",
-    what: "Makes a model that predicts by finding the k training examples most similar to a new one, then letting them vote.",
-    why: "It's the simplest way to predict from examples: “you're probably like your closest neighbors.” No fancy math — just measuring distance.",
-    when: "A great first model for small datasets with number columns. Normalize first so distances are fair. Small k = jumpy guesses, big k = blurry guesses. It gets slow on huge datasets because it compares against every example.",
-    
+    what: "Makes a model that looks at a new example, finds the k practice examples most like it, and lets them vote on the answer.",
+    why: "It's the simplest way to predict from examples: you're probably like your closest neighbors. No fancy math, just measuring how far apart things are.",
+    when: "A great first model for small datasets with number columns. Scale the numbers first so distances are fair. A small k makes jumpy guesses, a big k makes blurry ones. It gets slow on huge datasets because it compares against every example.",
     visual: "neighbors",
   },
   create_decision_tree: {
     title: "Decision Tree",
-    what: "Builds a flowchart of yes/no questions — like “Is petal length less than 2.5?” — that leads to an answer.",
-    why: "You can read exactly how it decides, which is great when you need to explain why a prediction was made.",
-    when: "Data with mixed kinds of columns; no normalizing needed. A tree that grows too deep can memorize the training data (overfitting) and do worse on new examples.",
+    what: "Builds a flowchart of yes/no questions, like “Is the petal shorter than 2.5?”, that leads to an answer. You choose how many questions it can ask in a row.",
+    why: "You can read exactly how it decides, which is great when you need to explain why it made a prediction.",
+    when: "Data with all kinds of columns, and no scaling needed. Too few questions and it can't learn much; too many and it memorizes the practice data (overfitting) and does worse on new examples.",
+    tryIt: "Try 1 question, then 3, then 10. Which one gets the best test score?",
     visual: "tree",
   },
   create_linear_reg: {
     title: "Linear Regression",
-    what: "Finds the best straight line through your data to predict a number, like a house's price from its size.",
-    why: "Lots of things grow together in a roughly straight way. A line is fast, simple, and easy to explain: “each extra room adds about this much.”",
-    when: "When the answer is a number, not a category. If the real pattern curves, a straight line will miss it — a neural network can bend to fit curves.",
-    example: "Features = the clues (size, rooms). Label = the answer you want (price).",
+    what: "Finds the best straight line through your data to predict a number, like a house's price. It uses the other columns as clues and guesses the last one.",
+    why: "Lots of things grow together in a roughly straight way: bigger houses usually cost more. A line is fast, simple and easy to explain: each extra room adds about this much.",
+    when: "When the answer is a number, not a kind. If the real pattern curves, a straight line will miss it.",
+    example: "Clues = size, bedrooms, bathrooms, age. Answer = price.",
     visual: "line",
   },
   create_logistic_reg: {
     title: "Logistic Regression",
-    what: "Predicts the chance — from 0% to 100% — that something belongs to a group, like “will this passenger survive?”",
-    why: "Many questions are yes/no. Instead of a hard answer it gives a probability, and then a cutoff (usually 50%) turns it into yes or no. You can move the cutoff depending on how sure you need to be.",
-    when: "Yes/no (or few-category) problems where probabilities are useful. It draws straight boundaries between groups, so it struggles when the groups are tangled together.",
+    what: "Predicts the chance, from 0% to 100%, that the answer is yes, like “did this passenger survive?”",
+    why: "Lots of questions are yes or no. Instead of a hard answer it gives a chance, and a cutoff (usually 50%) turns that into yes or no. You can move the cutoff depending on how sure you need to be.",
+    when: "Yes/no questions, or ones with just a few kinds of answers. It draws straight borders between groups, so it struggles when the groups are tangled together.",
     visual: "sCurve",
   },
   create_kmeans: {
     title: "K-Means Clustering",
-    what: "Sorts examples into k groups of similar items — without ever being told the right answers.",
-    why: "Sometimes you don't have labels. K-Means finds hidden groups on its own, like sorting a pile of mixed buttons by size and color.",
-    when: "Exploring unlabeled data. You have to pick k yourself, so try a few values. It likes round, similar-sized groups, so normalize first. It starts randomly, so results can change between runs.",
-    
+    what: "Sorts examples into k groups of similar ones, without ever being told the right answers.",
+    why: "Sometimes nobody wrote down the answers. K-Means finds hidden groups on its own, like sorting a pile of mixed buttons by size and color.",
+    when: "When your data has no answer column. You pick k yourself, so try a few values. It likes round groups of similar size, so scale the numbers first. It starts randomly, so the groups can change from run to run.",
     visual: "clusters",
   },
   train_model: {
-    title: "Train Model",
-    what: "Lets the model study the training examples and learn the pattern that connects the clues (features) to the answer (label).",
+    title: "Train",
+    what: "Lets your model study the practice data and learn the pattern that connects the clues to the answer. Pick which model from the list in the block. It works the same way for every kind of model.",
     why: "An untrained model is an empty recipe. Training is where the learning actually happens.",
-    when: "After creating a model and splitting the data. A model only learns what's in its examples — if the data is unfair or incomplete, the model learns that too.",
+    when: "After a model block and “split into practice and test”. Neural networks practice in rounds and show a practice score; simpler models like KNN learn in one go. A model only learns what's in its examples, so unfair or missing data teaches it the wrong thing.",
     visual: "train",
   },
   show_accuracy: {
-    title: "Show Accuracy",
-    what: "Quizzes the model on the test pile and shows the percent of answers it got right.",
-    why: "It's the model's report card — it tells you whether it learned a real pattern or just memorized the practice questions.",
-    when: "After training. Accuracy can fool you: if 95 of 100 emails aren't spam, a model that always says “not spam” scores 95% but catches zero spam. Check the confusion matrix too.",
+    title: "Test",
+    what: "Gives your model a test on the test data, examples it has never seen, and shows its score.",
+    why: "It's the model's report card. It tells you whether the model learned a real pattern or just memorized the practice data.",
+    when: "After training. Models that pick a kind get a percent score; linear regression shows how far off its guesses were on average. A score can fool you: if 95 of 100 emails aren't spam, a model that always says “not spam” scores 95% but catches zero spam. Check the confusion matrix too.",
     visual: "accuracy",
   },
   predict_ml: {
     title: "Predict",
     what: "Asks your trained model about one brand-new example that you type in.",
-    why: "This is the whole point of a model — using what it learned to answer questions about things it has never seen.",
-    when: "After training, to test your own “what if?” examples. Type values in the same order as the dataset's columns. Examples very different from the training data get unreliable answers.",
+    why: "This is the whole point of a model: using what it learned to answer questions about things it has never seen.",
+    when: "After training. Type the numbers in the same order as the data's columns, leaving out the answer column. If you scaled the data to 0–1, your example needs that scale too.",
+    visual: "predict",
+  },
+  guess_drawing: {
+    title: "Guess My Drawing",
+    what: "Opens a drawing pad. You draw something, and your model guesses what it is.",
+    why: "It's the best test of all: a brand-new picture the model has never seen, made by you.",
+    when: "After training a model on pictures, like “My drawings” or “Shapes (pictures)”. If it guesses wrong, draw more examples and train again.",
+    tryIt: "Draw the same thing big, small and off to one side. Does the model still know it?",
     visual: "predict",
   },
   show_confusion_matrix: {
     title: "Confusion Matrix",
-    what: "A grid showing, for each true answer, what the model guessed. The diagonal squares are correct; everything else is a mix-up.",
-    why: "Accuracy is one number. This grid shows which groups get confused with each other — and some mistakes matter more than others.",
-    when: "After checking accuracy, especially when groups are uneven or when one kind of mistake is worse (missing a sick patient is worse than a false alarm).",
+    what: "A grid that shows, for each real answer, what the model guessed. The squares on the diagonal are correct; everything else is a mix-up.",
+    why: "A test score is one number. This grid shows which kinds get mixed up with each other, and some mistakes matter more than others.",
+    when: "After testing, especially when there are many more of one kind than another, or when one kind of mistake is worse (missing a sick patient is worse than a false alarm).",
     visual: "confusion",
   },
   compare_models: {
-    title: "Compare Models",
-    what: "Puts two trained models side by side and shows which scored higher on the same test data.",
-    why: "No single model is best for every problem. Trying a few and comparing fairly is how real ML engineers choose.",
-    when: "After training two models on the same split. A tiny difference might just be luck — shuffle and run again to see if it holds up.",
+    title: "Compare",
+    what: "Tests two trained models on the same test data and shows both scores side by side.",
+    why: "No single model is best for every problem. Trying a few and comparing them fairly is how real ML engineers choose.",
+    when: "After training two models on the same split. It works with any two models that pick a kind, even KNN against a neural network. A tiny difference might just be luck, so shuffle and run again to check.",
     visual: "compare",
   },
   show_clusters: {
     title: "Show Clusters",
-    what: "Plots your data as dots, colored by the group K-Means put each one in.",
-    why: "Seeing the groups helps you judge whether they make sense — or whether you should try a different k.",
-    when: "After training K-Means. The plot shows only two columns at a time, so groups can look overlapped here even if they're separate using all the columns.",
+    what: "Draws your data as dots, colored by the group K-Means put each one in.",
+    why: "Seeing the groups helps you judge whether they make sense, or whether you should try a different k.",
+    when: "After training K-Means. The plot shows only two columns at a time, so groups can look mixed here even if they're separate using all the columns.",
     visual: "clusters",
   },
   show_regression_line: {
@@ -373,111 +404,107 @@ NB.EXPLANATIONS = {
     title: "ROC Curve",
     what: "Draws how well a yes/no model separates the two groups at every possible cutoff.",
     why: "Catching more “yes” cases also means more false alarms. The curve shows that trade-off, and the area under it (AUC) sums it up: 1.0 is perfect, 0.5 is a coin flip.",
-    when: "For yes/no models that output probabilities, like logistic regression. Use the confusion matrix instead when there are more than two groups.",
+    when: "For yes/no models that give a chance, like logistic regression. Use the confusion matrix instead when there are more than two kinds.",
     visual: "roc",
   },
 
   // ══ NEURAL NETWORKS ═══════════════════════════════════════════════════════
-  create_nn: {
+  neural_network: {
     title: "Neural Network",
-    what: "Starts an empty neural network — a stack of layers made of tiny math units called neurons. You'll add the layers next.",
-    why: "By combining many simple pieces, a neural network can learn curvy, complicated patterns that a straight line can't.",
-    when: "For complex patterns, images, or lots of data. For small, simple tables, KNN or a decision tree is often just as good and much easier to explain.",
+    what: "A box that holds the layers of your network. Data goes in at the top, flows through each layer in order, and an answer comes out at the bottom.",
+    why: "One layer can only learn simple patterns. Stacking layers lets the network learn curvy, complicated ones that a straight line can't.",
+    when: "When a simple model like KNN isn't good enough. Each practice round, it studies all the practice data once. More rounds help, until it starts memorizing.",
+    example: "linear layer → ReLU → answer layer. TrainLabs adds the answer layer for you, with one neuron for each possible answer.",
     visual: "network",
   },
-  add_dense_layer: {
-    title: "Dense Layer",
-    what: "Adds a layer where every neuron connects to every neuron before it. Each neuron multiplies its inputs by weights, adds them up, then applies an activation.",
-    why: "The activation is the secret ingredient. ReLU just says “if it's negative, make it 0” — but that tiny bend lets stacked layers fit curves. Without it, many layers act like one straight line.",
-    when: "Use relu for hidden layers, and softmax on the last layer when choosing between categories. More neurons can learn more, but can also memorize.",
-
+  linear_layer: {
+    title: "Linear Layer",
+    what: "A row of neurons. Each neuron looks at every number coming in, multiplies each one by its own weight, and adds them up.",
+    why: "The weights are what the network learns. Every practice round, training nudges each weight a little so the network makes fewer mistakes.",
+    when: "Use one or two, with a ReLU after each. More neurons can learn more, but they can also memorize more. 8 to 32 is plenty for small datasets.",
+    example: "16 neurons looking at 4 flower measurements = 64 weights to learn.",
     visual: "network",
   },
-  add_dropout: {
+  relu_layer: {
+    title: "ReLU",
+    what: "Turns every negative number into 0 and lets positive numbers pass through unchanged.",
+    why: "That tiny bend is the secret ingredient. Without it, stacking linear layers is no better than one straight line. With it, the network can bend to fit curvy patterns.",
+    when: "Right after each linear layer. You don't need one at the very end, because the answer layer comes last.",
+    example: "-3 → 0,   0 → 0,   2 → 2",
+    visual: "relu",
+  },
+  dropout_layer: {
     title: "Dropout",
-    what: "While training, randomly switches off some neurons at each step (for example, 20% of them).",
-    why: "No single neuron can be relied on, so the network has to spread out what it knows — like a team where everyone can fill in. That reduces memorizing (overfitting).",
-    when: "When training accuracy is much higher than test accuracy. Too much dropout makes learning hard. It only happens during training, never when predicting.",
+    what: "While the network practices, it switches off some neurons at random each round, for example 20% of them.",
+    why: "No neuron can be relied on all the time, so the network has to learn the real pattern instead of memorizing answers, like a team where everyone can fill in.",
+    when: "When the practice score is much higher than the test score. Put it after a ReLU. Too much dropout makes learning hard. It only happens while practicing, never during the test.",
     visual: "dropout",
   },
-  compile_nn: {
-    title: "Compile",
-    what: "Chooses how the network measures its mistakes (loss), how it fixes them (optimizer), and how big each fix is (learning rate).",
-    why: "Training is a loop: guess, measure the mistake, then nudge every weight a little in the direction that makes the mistake smaller. Compile sets the rules for that loop.",
-    when: "After adding layers, before training. Learning rate is the key knob: too big and it bounces around and never settles; too small and it takes forever. adam is a good default.",
-    visual: "loss",
+
+  conv_layer: {
+    title: "Conv Layer",
+    what: "Slides tiny 3×3 windows, called pattern finders, across the picture. Each one learns to light up when it spots its own pattern, like an edge or a corner.",
+    why: "A picture is just a grid of numbers. A linear layer would have to learn every spot on the grid separately. A pattern finder learns its pattern once and can spot it anywhere in the picture.",
+    when: "For pictures. Put conv layers first in the network, followed by a pool layer. Each one has a ReLU built in, so you don't need to add one.",
+    example: "8 pattern finders = 8 different things the network can look for, like a top edge, a left edge or a pointy corner.",
+    visual: "conv",
   },
-  train_nn: {
-    title: "Train Neural Network",
-    what: "Runs the learning loop. One epoch means the network has seen every training example once; batch is how many examples it looks at before each nudge.",
-    why: "Each pass, the weights shift slightly to make the loss smaller. Watching the loss drop is how you know it's learning.",
-    when: "After compiling. More epochs isn't always better — if the model keeps improving on training data but gets worse on new data, it's memorizing (overfitting).",
-    visual: "loss",
+  pool_layer: {
+    title: "Pool Layer",
+    what: "Shrinks the picture by half. From each 2×2 square of pixels, it keeps only the strongest signal.",
+    why: "A smaller picture is faster to learn from, and the network stops caring exactly where a pattern is, only that it's there.",
+    when: "Right after a conv layer. Each pool layer halves the size, so 16×16 becomes 8×8. Linear layers come after all the conv and pool layers.",
+    visual: "pool",
   },
   plot_history: {
-    title: "Plot Training History",
-    what: "Draws a line for the loss (and accuracy) after every epoch.",
-    why: "The shape tells the story. Going down = learning. Flat = stuck (try another learning rate). Getting better on the practice data while getting worse on new data = memorizing (overfitting).",
-    when: "Right after training, every time. It's the quickest way to see what went right or wrong.",
+    title: "Training Progress",
+    what: "Draws how a neural network's mistakes shrank and its practice score grew, round by round.",
+    why: "The shape tells the story. Going down means it's learning. Flat means it's stuck. Getting better on the practice data but worse on the test means it's memorizing.",
+    when: "Right after training a neural network. Only neural networks practice in rounds, so other models don't have this chart.",
     visual: "loss",
-  },
-  predict_nn: {
-    title: "Predict (Neural Net)",
-    what: "Sends one new example through the trained network, layer by layer, and shows its answer.",
-    why: "It's how you use the network on things it has never seen — the reason you trained it.",
-    when: "After training. Give values in the same order as the dataset — and if you normalized the data, the new example needs to be on the same 0–1 scale too.",
-    visual: "predict",
-  },
-  show_model_summary: {
-    title: "Model Summary",
-    what: "Lists each layer, its size, and how many weights (parameters) the network has to learn.",
-    why: "Parameters are the knobs that training turns. More knobs can learn more, but need more data and are easier to overfit.",
-    when: "After building the layers, to double-check the network looks the way you planned.",
-    visual: "network",
   },
 
   // ══ COMPUTER VISION ═══════════════════════════════════════════════════════
   load_image_url: {
-    title: "Load Image from URL",
-    what: "Brings a picture from the internet into the workspace.",
-    why: "To a computer, a picture is a grid of numbers — every pixel has a red, green, and blue value. Loading turns the picture into that grid.",
-    when: "To test vision models on your own pictures. Some websites block their images from being used elsewhere; if it fails, use a sample image.",
+    title: "Load Image from a Link",
+    what: "Brings a picture from the internet into your program.",
+    why: "To a computer, a picture is a grid of numbers: every pixel has a red, green and blue value. Loading turns the picture into that grid so the AI can look at it.",
+    when: "To test the picture AI on your own pictures. Links from Wikimedia Commons work best. Some websites don't let other sites read their pictures, and then the AI can't look at them.",
     visual: "pixels",
   },
   load_sample_image: {
     title: "Load Sample Image",
-    what: "Loads one of the built-in pictures, like a cat or a car.",
-    why: "Built-in pictures always work, so you can focus on what the vision model does instead of fixing broken links.",
-    when: "When starting out or testing quickly. Switch to your own URL once you want to try something new.",
+    what: "Loads a real photo of a cat, dog, car, flower, pizza or butterfly.",
+    why: "The sample photos always work, so you can focus on what the picture AI does instead of hunting for a picture.",
+    when: "When starting out. Then try your own pictures with “load image from URL”.",
     visual: "pixels",
   },
   show_image: {
-    title: "Display Image",
-    what: "Shows the current picture in the Stage panel.",
-    why: "Seeing the input helps you understand the output — if the model gets it wrong, you can often see why.",
-    when: "After loading or filtering an image, and before classifying it.",
+    title: "Show Image",
+    what: "Shows the current picture on the Stage.",
+    why: "Seeing the picture helps you understand the AI's answer. If it gets something wrong, you can often see why.",
+    when: "After loading or filtering a picture, and before classifying it.",
     visual: "pixels",
   },
   apply_filter: {
     title: "Apply Filter",
-    what: "Changes the picture's pixel numbers — making it gray, blurry, brighter, and so on.",
-    why: "Vision AI works by changing pixel numbers too. Blur averages each pixel with its neighbors — the same “look at a small window” idea that image networks use to find edges and shapes.",
-    when: "To explore how pixel changes affect a picture. Try classifying before and after a filter: a model can be confused by changes that look small to us.",
-    
+    what: "Changes the picture's pixel numbers: grayscale, blurry, brighter and so on.",
+    why: "Picture AIs work by looking at pixel numbers. Blur averages each pixel with its neighbors, the same “look at a small window” idea that conv layers use to find edges and shapes.",
+    when: "To see how changes affect what the AI thinks. Classify a picture, add a filter, then classify again: a change that looks small to you can fool the AI.",
     visual: "conv",
   },
   classify_image: {
     title: "Classify Image",
-    what: "Uses a pre-trained model to name what's in a picture, choosing from about 1,000 categories.",
-    why: "Training an image model from scratch needs millions of photos. A pre-trained model already learned edges, shapes, and textures, so you can reuse what it knows.",
-    when: "For everyday objects it has seen before. It can only pick from the categories it learned — show it something new and it will still confidently guess the closest one. MobileNet is fast; EfficientNet is more accurate but slower.",
+    what: "Asks MobileNet what's in the picture. MobileNet is a real AI that already learned from over a million photos, and it picks from 1,000 kinds of things.",
+    why: "Training a picture AI from scratch takes millions of photos. A pretrained model already learned edges, shapes and textures, so you can reuse what it knows.",
+    when: "For everyday things it has seen before. It can only pick from the kinds it learned, so show it something new and it will still confidently guess the closest one. The accurate version is bigger and slower.",
     visual: "conv",
   },
   detect_objects: {
     title: "Detect Objects",
-    what: "Finds several objects in one picture and draws a labeled box around each.",
-    why: "Classifying says “there's a dog.” Detection says where the dog is — and that there's also a ball and a person.",
-    when: "When location or counting matters. Very small or overlapping objects are easy for it to miss.",
+    what: "Finds things in a picture and draws a labeled box around each one.",
+    why: "Classifying says “there's a dog.” Detecting says where the dog is, and that there's also a person and a ball.",
+    when: "When where things are matters, or to count them. It only knows 80 everyday things, like people, cats, dogs, cars and pizza, so it can't find flowers or butterflies. Very small things are easy for it to miss.",
     visual: "boxes",
   },
 
@@ -491,7 +518,7 @@ NB.EXPLANATIONS = {
     visual: "flow",
   },
   analyze_sentiment: {
-    title: "Sentiment",
+    title: "Happy or Sad?",
     what: "Guesses whether a sentence sounds happy, sad, or neutral.",
     why: "Companies use this to read thousands of reviews at once. It turns feelings in text into something a computer can count.",
     when: "On short sentences with clear feelings. It gets fooled by jokes and sarcasm: \u201cOh great, it broke again\u201d sounds happy word by word but isn't.",
@@ -499,9 +526,9 @@ NB.EXPLANATIONS = {
   },
   classify_spam: {
     title: "Spam Check",
-    what: "Looks for warning signs, like \u201cFREE\u201d or \u201cCLICK NOW\u201d, to guess whether a message is junk (spam) or normal (ham).",
-    why: "It is a classifier for text: two groups, and the computer has to pick one, just like the flower and Titanic models.",
-    when: "To see how text classification works. Spammers change their words to sneak past rules, which is why real spam filters learn from examples instead.",
+    what: "Looks for warning signs, like “FREE” or “CLICK NOW”, to guess whether a message is junk (spam) or a normal message (ham).",
+    why: "It sorts text into two kinds, spam or not, the same idea as the flower and Titanic models.",
+    when: "To see how sorting text works. Spammers change their words to sneak past rules like these, which is why real spam filters learn from examples instead.",
     visual: "filter",
   },
   word_frequency: {
@@ -562,22 +589,22 @@ NB.EXPLANATIONS = {
   when_run: {
     title: "When Run Clicked",
     what: "Marks the start of your program. Every block snapped underneath runs, top to bottom, when you press Run.",
-    why: "ML is a pipeline — load, prepare, train, check. Order matters: you can't train before you load data.",
-    when: "At the top of every program. Blocks that aren't connected to it may not run in the order you expect.",
+    why: "A program is a recipe: load, prepare, train, test. Order matters, because you can't train before you load data.",
+    when: "At the top of every program. Blocks that aren't snapped under it won't run in the order you expect.",
     visual: "flow",
   },
   repeat: {
     title: "Repeat",
     what: "Runs the blocks inside it a set number of times.",
-    why: "Experiments often need repeating — like shuffling and retraining a few times to see if a score is real or just luck.",
-    when: "To repeat an experiment. Big repeat counts with slow blocks (like neural network training) can take a long time.",
+    why: "Experiments often need repeating, like shuffling and training a few times to see if a score is real or just luck.",
+    when: "To repeat an experiment. Put a linear layer and a ReLU inside a repeat inside a neural network to stack more layers. Big repeat counts with slow blocks, like neural network training, can take a long time.",
     visual: "loop",
   },
   if_accuracy: {
-    title: "If Accuracy",
-    what: "Runs the blocks inside it only if the last accuracy was above the number you choose.",
-    why: "It lets your program make decisions based on how well the model did — for example, celebrating only good results.",
-    when: "After “show accuracy”. Remember a high score on a tiny test pile might just be luck.",
+    title: "If Test Score",
+    what: "Runs the blocks inside it only if your last test score was higher than the number you choose.",
+    why: "It lets your program make decisions based on how well the model did, like saying “great job!” only for good results.",
+    when: "After a test block. A high score on a tiny test pile might just be luck.",
     visual: "accuracy",
   },
   wait: {
@@ -587,17 +614,10 @@ NB.EXPLANATIONS = {
     when: "Between visual steps. It doesn't change what the model learns.",
     visual: "flow",
   },
-  set_var: {
-    title: "Set Variable",
-    what: "Stores a value under a name so you can use it later.",
-    why: "Naming values makes programs easier to read and change — change it once instead of everywhere.",
-    when: "When the same value shows up in several places.",
-    visual: "flow",
-  },
   print: {
     title: "Print",
-    what: "Writes a message in the Console panel.",
-    why: "Printing is how you check what your program is doing at each step — the first tool for finding bugs.",
+    what: "Writes a message in the Console tab.",
+    why: "Printing is how you check what your program is doing at each step. It's the first tool for finding bugs.",
     when: "Any time you want a note or a checkpoint in the Console.",
     visual: "flow",
   },
@@ -612,37 +632,36 @@ NB.EXPLANATIONS = {
   // ══ OUTPUT & VISUALIZATION ════════════════════════════════════════════════
   say: {
     title: "Say",
-    what: "Shows a short message in the Stage panel.",
-    why: "Clear messages help others (and future you) understand what a result means.",
-    when: "To label results or tell a story about your experiment.",
+    what: "Shows your message in a speech bubble on the Stage.",
+    why: "Clear messages help other people, and future you, understand what a result means.",
+    when: "To label results or tell the story of your experiment.",
     visual: "chart",
   },
   show_bar_chart: {
     title: "Bar Chart",
-    what: "Draws a bar chart, such as how many examples are in each class.",
-    why: "Charts reveal things tables hide — like one class having far more examples than the others, which can make accuracy misleading.",
-    when: "While exploring data or reporting results. Check “class distribution” before trusting an accuracy score.",
+    what: "Draws a bar chart: how many examples of each kind, the average of each column, or the test scores of every model you made.",
+    why: "Charts show things tables hide, like one kind having far more examples than the others, which can make a test score misleading.",
+    when: "While exploring data or comparing results. Check “how many of each kind” before trusting a test score.",
     visual: "chart",
   },
   show_scatter: {
     title: "Scatter Plot",
-    what: "Plots two columns against each other as dots, colored by label.",
-    why: "If the colors form separate clumps, those two columns are good clues for telling the groups apart.",
-    when: "While picking features. It only shows two columns at a time — groups might separate better using more.",
-    
+    what: "Plots two columns against each other as dots, colored by their kind.",
+    why: "If the colors form separate clumps, those two columns are good clues for telling the kinds apart.",
+    when: "While deciding which columns are good clues. It only shows two columns at a time, so the kinds might separate better using more.",
     visual: "clusters",
   },
   show_result_card: {
     title: "Result Card",
-    what: "Shows the latest prediction as a neat card with its answer and confidence.",
-    why: "A confidence score shows how sure the model is — a 51% guess and a 99% guess mean very different things.",
-    when: "After a prediction or image classification. High confidence doesn't mean correct: models can be confidently wrong.",
+    what: "Shows your last prediction as a card with its answer and how sure the model was.",
+    why: "A 51% guess and a 99% guess mean very different things. The card shows how sure the model is.",
+    when: "After a prediction or a picture classification. Being sure doesn't mean being right: models can be confidently wrong.",
     visual: "predict",
   },
   clear_stage: {
-    title: "Clear Stage",
-    what: "Removes everything from the Stage panel.",
-    why: "A clean stage makes it obvious which output came from the current run.",
+    title: "Clear the Stage",
+    what: "Clears everything off the Stage.",
+    why: "A clean Stage makes it obvious which chart came from this run.",
     when: "At the start of a program or between experiments.",
     visual: "chart",
   },
