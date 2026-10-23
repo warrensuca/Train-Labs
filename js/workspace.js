@@ -1998,6 +1998,10 @@ NB.WORKSPACE = (() => {
       b.x = Number.isFinite(+b.x) ? +b.x : 80;
       b.y = Number.isFinite(+b.y) ? +b.y : 80;
       b.inputs = b.inputs && typeof b.inputs === "object" ? b.inputs : {};
+      if (b.defId === "create_linear_reg") {
+        delete b.inputs.features;
+        delete b.inputs.label;
+      }
       if (b.parentId && !b.slot) b.slot = "next"; // saves from before C-blocks nested
       if (!map.has(b.childId)) b.childId = null;
       if (!map.has(b.bodyId) || NB.getBlockDef(b.defId).shape !== "c-block") b.bodyId = null;

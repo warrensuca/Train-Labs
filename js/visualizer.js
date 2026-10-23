@@ -706,8 +706,6 @@ NB.VISUALIZER = (() => {
     if (!chartEl) return;
     chartEl.classList.remove('hidden');
     if (activeChart) activeChart.destroy();
-    console.log(xMin)
-    console.log(xMax)
     activeChart = new Chart(chartEl, {
       type: 'scatter',
       data: {
@@ -723,7 +721,7 @@ NB.VISUALIZER = (() => {
           },
           {
             label: 'Regression line',
-            data: line,
+            data: ln,
             type: 'line',
             borderColor: '#F59E0B',
             backgroundColor: 'rgba(245,158,11,0.08)',

@@ -2399,14 +2399,9 @@ NB.EXECUTOR = (() => {
       }
       case "create_linear_reg": {
         inp.model = cleanName(inp.model, "myReg");
-        // store feature/label spec on the model for later use
-        const featuresSpec = inp.features ?? null;
-        const labelSpec = inp.label ?? null;
         ctx.models[inp.model] = {
           type: "reg",
           clf: new LinearRegression(),
-          featuresSpec,
-          labelSpec,
         };
         V.log(`📈 Created Linear Regression "${inp.model}"`, "success");
         rememberModel(ctx, inp.model);
@@ -2460,8 +2455,7 @@ NB.EXECUTOR = (() => {
           if (await trainNetwork(ctx, mdl, modelName, rows)) G.trackStat("models_trained");
           break;
         }
-        const hasSpec = mdl.type === "reg" && (mdl.featuresSpec != null || mdl.labelSpec != null);
-        if (!hasSpec && rows.some((r) => r.slice(0, -1).some((v) => v === "" || v == null || isNaN(+v)))) {
+        if (rows.some((r) => r.slice(0, -1).some((v) => v === "" || v == null || isNaN(+v)))) {
           V.log('⚠️ Some clue columns have words or empty spots in them, and models need numbers. Use "leave out" to take those columns out.', "warn");
           break;
         }
@@ -2481,19 +2475,14 @@ NB.EXECUTOR = (() => {
             "success",
           );
         } else if (mdl.type === "reg") {
-          // Older saves typed which columns to use; new blocks use every
-          // column as a clue to guess the last one
           const width = rows[0].length;
           const headers = ctx.dataset?.headers || [];
-          const toIndex = (p) => (/^\d+$/.test(p) ? +p : headers.indexOf(p));
-          let featIndices = Array.from({ length: width - 1 }, (_, i) => i);
-          let labelIdx = width - 1;
-          if (mdl.featuresSpec != null) {
-            featIndices = String(mdl.featuresSpec).split(",").map((t) => toIndex(t.trim())).filter((i) => i >= 0 && i < width);
-          }
-          if (mdl.labelSpec != null && mdl.labelSpec !== "last") labelIdx = toIndex(String(mdl.labelSpec));
+          const labelIdx = width - 1;
+          const featIndices = Array.from({ length: width - 1 }, (_, i) => i).filter(
+            (i) => i !== labelIdx,
+          );
           if (!featIndices.length || labelIdx < 0) {
-            V.log("⚠️ Couldn't find those columns. Use column numbers or column names.", "warn");
+            V.log("⚠️ Need at least one clue column and one answer column to train linear regression.", "warn");
             break;
           }
           if (rows.some((r) => isNaN(+r[labelIdx]))) {
@@ -2507,6 +2496,7 @@ NB.EXECUTOR = (() => {
           mdl.trainedOn = trainedOnNow(ctx);
           mdl.featureIndices = featIndices;
           mdl.labelIndex = labelIdx;
+          mdl.headers = [...headers];
           V.log(`✅ Training done for "${modelName}"!`, "success");
         } else {
           const { X, Y } = getXY(rows);
@@ -2940,19 +2930,27 @@ NB.EXECUTOR = (() => {
           V.log("⚠️ Load a dataset first!", "warn");
           break;
         }
-        // determine which feature and label to use for plotting
-        const headers = ctx.dataset?.headers;
-        const featureIdx = chartColumn(
-          ctx,
-          rows,
-          inp.x,
-          mdl.featureIndices?.length ? mdl.featureIndices : rows[0].slice(0, -1).map((_, i) => i),
-        );
-        if (featureIdx == null) break;
+        // Determine which clue column (X axis) and answer column (Y axis) to plot
+        const headers = mdl.headers?.length ? mdl.headers : (ctx.dataset?.headers || []);
         const labelIdx =
-          typeof mdl.labelIndex !== "undefined"
+          typeof mdl.labelIndex === "number" && mdl.labelIndex >= 0 && mdl.labelIndex < rows[0].length
             ? mdl.labelIndex
             : rows[0].length - 1;
+        const clueCols = (
+          mdl.featureIndices?.length
+            ? mdl.featureIndices
+            : rows[0].slice(0, -1).map((_, i) => i)
+        ).filter((i) => i !== labelIdx && i >= 0 && i < rows[0].length);
+        let requestedX = inp.x;
+        if (Number(requestedX) === labelIdx && clueCols.length > 0) {
+          requestedX = clueCols[0];
+          V.log(
+            `ℹ️ Column ${labelIdx} (${headers[labelIdx] || "Target"}) is the answer on the Y axis, so I used clue column ${requestedX} (${headers[requestedX] || `Col ${requestedX}`}) for the X axis.`,
+            "info",
+          );
+        }
+        const featureIdx = chartColumn(ctx, rows, requestedX, clueCols);
+        if (featureIdx == null) break;
         const xCol = featureIdx;
         const yCol = labelIdx;
         const points = rows.map((r) => ({ x: +r[xCol], y: +r[yCol] }));
